@@ -30,19 +30,19 @@
 
 ### Phase 1: Scaffold
 - Spring Boot 3.5.x Maven project, Java 25, package `com.chubb.apac.policy`, empty `api/service/domain/infrastructure` packages, `.gitignore`, `.env.example`, Maven wrapper.
-- **Toolchain spike first:** a throwaway one-path OpenAPI spec run through `openapi-generator`, plus JaCoCo on a dummy test, on Java 25, with every plugin version pinned. Remove the spike once it passes. This de-risks Java 25 + Windows before real work.
+- **Toolchain spike first:** a throwaway one-path OpenAPI spec run through `openapi-generator`, plus JaCoCo on a dummy test, a Testcontainers smoke test (Docker Engine 29 compatibility) and a Mockito test (`-javaagent` in the Surefire `argLine`), on Java 25, with every plugin version pinned. Remove the spike once it passes. This de-risks Java 25 + Windows before real work.
 - Pre-pull the PostgreSQL and Kafka images.
 - **Done when:** the spike passed (and was removed) and `./mvnw verify` passes. (Actuator health requires a datasource, which isn't added until phase 3; relax to "application starts and compilation succeeds".)
 
 ### Phase 2: OpenAPI contract
-- `src/main/resources/openapi/policies-api.yaml`: four paths, schemas (`Policy`, `PolicyPage`, `FlagPoliciesRequest`, `FlagPoliciesResponse`, `PolicySummary`, `StatusCount`, `PremiumTotal`, `Problem`), enums (`PolicyStatus`, `LineOfBusiness`, `Region`, `Currency`), multi-value filters (D18), default sort `effectiveDate,desc` (D9), parameter validation (min/max, formats; `policyIds` is a `List` without `uniqueItems`, see A2), 400/404/500 responses, and examples.
+- `src/main/resources/openapi/policies-api.yaml`: four paths, schemas (`Policy`, `PolicyPage`, `FlagPoliciesRequest`, `FlagPoliciesResponse`, `PolicySummary`, `StatusCount`, `PremiumTotal`, `Problem`), enums (`PolicyStatus`, `LineOfBusiness`, `Region`, `Currency`), multi-value filters (D18), `flagged` and `expiringWithinDays` list filters (D22), default sort `effectiveDate,desc` (D9), parameter validation (min/max, formats; `policyIds` is a `List` without `uniqueItems`, see A2), 400/404/500 responses, and examples.
 - Wire `openapi-generator-maven-plugin` to generate interfaces and models into `target/generated-sources`.
 - springdoc Swagger UI points to the static spec.
 - **Done when:** the build generates `PoliciesApi` and the Swagger UI renders the spec.
 
 ### Phase 3: Database
 - Docker PostgreSQL service (`postgres:17-alpine`, `pg_isready` healthcheck). Liquibase master changelog `db/changelog/db.changelog-master.yaml` including `changes/001-create-policy-table.sql` (formatted SQL, with a rollback): the 14 business columns + a technical `version BIGINT NOT NULL DEFAULT 0` (D16), and CHECK constraints for every enum (including region and currency, D15). Indexes (status, line_of_business, region, effective_date, expiry_date, flagged_for_review, and a unique policy_number).
-- Seed: `changes/002-seed-policies.sql` with `context:seed`, generated once by a small, committed script with a fixed random seed. Every status, LoB, region and currency is covered, with ≥ 200 rows. Region → currency mapping follows A6. `spring.liquibase.contexts` defaults to `seed` locally and is overridable via env var.
+- Seed: `changes/002-seed-policies.sql` with `context:seed`, generated once by a small, committed script with a fixed random seed. Every status, LoB, region and currency is covered, with ≥ 200 rows. Region → currency mapping follows A6. Dates are relative to `CURRENT_DATE` (D24). A separate `changes/004-perf-data.sql` (`context:perf`) generates ~100k rows for load testing (D25). `spring.liquibase.contexts` defaults to `seed` locally and is overridable via env var.
 - **Done when:** the app starts against the container, `DATABASECHANGELOG` shows both changesets, and `SELECT COUNT(*)` returns ≥ 200, with every enum value present.
 
 ### Phase 4: Core features
@@ -71,12 +71,12 @@
 ### Phase 7: Docker and performance
 - Multi-stage `Dockerfile` (build on `maven:3-eclipse-temurin-25` → `eclipse-temurin:25-jre`, non-root user).
 - `docker-compose.yml`: `db` (with healthcheck), `app` (depends_on db healthy), and later `kafka`.
-- `perf/policies-load.js` k6 script: 50 VUs for 60 s (plus a 10 s ramp-up), hitting list (with filters) and detail, with thresholds `p(95)<300`.
+- `perf/policies-load.js` k6 script: 50 VUs for 60 s (plus a 10 s ramp-up), hitting list (with filters, including `q`) and detail, with thresholds `p(95)<300`, against `LIQUIBASE_CONTEXTS=seed,perf` (~100k rows, D25).
 - **Done when:** `docker compose up --build` gives a working API on `localhost:8080`, and the k6 thresholds pass. Paste the k6 summary into `docs/PERFORMANCE.md`.
 
 ### Phase 8: Caching
-- Cache `summary` with Caffeine plus a TTL. List pages are **not** cached: they have high key cardinality and are already fast, so there's little gain for the staleness risk (decision to record).
-- **Invalidation:** evict `summary` on a successful flag operation and on a consumed status-change event. TTL is the safety net.
+- Cache `policySummary` with Caffeine plus a TTL. List pages are **not** cached: they have high key cardinality and are already fast, so there's little gain for the staleness risk (decision to record).
+- **Invalidation:** evict `policySummary` on a successful flag operation and on a consumed status-change event. TTL is the safety net.
 - Document the multi-instance trade-off (a local cache goes stale across pods, so Redis would be next).
 - **Demo hooks:** an INFO log `summary cache MISS – computing` inside the cached method, plus actuator `caches` and `metrics` (`cache.gets` hit/miss).
 - **Done when:** a test proves hit-then-evict, and the demo steps in `docs/DEMO.md` work.
@@ -86,7 +86,8 @@
 - Topic `policy.status-changed.v1`: a consumer applies status changes according to the **transition table and error rules in A9** (invalid transition, unknown policy or malformed payload → non-retryable → DLT; transient errors and optimistic-lock conflicts → 3 retries with backoff → DLT; same status → no-op).
 - Event envelope: `eventId` (UUID), `eventType`, `occurredAt`, `schemaVersion`, `correlationId`, `payload`. Documented in `docs/EVENTS.md`.
 - Topics declared as `NewTopic` beans, broker auto-create off, DLT = `<topic>.DLT` (D21). Kafka is not in the readiness group (D20).
-- **Idempotency:** a `processed_event` table (Liquibase `changes/003-create-processed-event.sql`) (eventId PK) is checked and inserted in the same transaction as the update. Duplicates are skipped and logged.
+- **Idempotency (A9):** a `processed_event` table (Liquibase `changes/003-create-processed-event.sql`, eventId PK). An existence check skips ordinary duplicates; otherwise the row is inserted first, in the same transaction as the update. On a race, the PK violation rolls the transaction back and the listener treats it as a duplicate (logged, acknowledged, no retry, no DLT).
+- **Publishing (D26):** `@Async` on a bounded executor, short producer timeouts, and stop after the first failed send in a batch.
 - Testcontainers Kafka ITs (singleton container): newly flagged → events, already flagged → none; duplicate event → applied once; invalid transition → DLT; bad payload → DLT.
 - **Demo hooks:** a Kafka UI container under compose profile `tools` (port 8081), plus copy-paste `docker compose exec kafka …` commands in `docs/DEMO.md` to watch flagged events and to send (and re-send) a status-change event.
 - **Done when:** the ITs are green and the demo steps work end to end from `docker compose up --build`.

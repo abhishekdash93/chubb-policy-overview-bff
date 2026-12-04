@@ -25,7 +25,7 @@ The full brief is in `docs/REQUIREMENTS.md`; the phased plan is in `docs/IMPLEME
 | Framework | **Spring Boot 3.5.x** (latest patch) (web, validation, data-jpa, actuator). Do **not** use Boot 4 |
 | API contract | OpenAPI 3.0.3 + `openapi-generator-maven-plugin` (`spring` generator, `interfaceOnly=true`, `useSpringBoot3=true`, `useTags=true`) |
 | API docs UI | springdoc-openapi serving the **static** spec (not a code-derived one) |
-| Database | PostgreSQL 17 (`postgres:17-alpine`, Docker). H2 is **not** used. Keep SQL portable: no Postgres-only features (no `ILIKE`, no `jsonb`, no arrays, no `ON CONFLICT`) |
+| Database | PostgreSQL 17 (`postgres:17-alpine`, Docker). H2 is **not** used. Keep the schema and runtime SQL free of Postgres-only features (no `ILIKE`, no `jsonb`, no arrays, no `ON CONFLICT`, no `RETURNING`). Only the dev-only seed and perf changesets may be Postgres-specific |
 | Migrations | **Liquibase** (`liquibase-core`): master changelog `db/changelog/db.changelog-master.yaml` that `include`s **formatted SQL** files (`--liquibase formatted sql`), one file per change, each changeset with a `--rollback` block. Seed data uses `context:seed`. Never edit an applied changeset. Add a new one instead |
 | Querying | Spring Data JPA + `Specification` for dynamic filters |
 | Mapping | **Hand-written mappers** (D14). No MapStruct, no Lombok |
@@ -64,8 +64,12 @@ src/main/resources/
     ├── db.changelog-master.yaml
     └── changes/
         ├── 001-create-policy-table.sql
-        ├── 002-seed-policies.sql        # context: seed
-        └── 003-create-processed-event.sql  # Kafka idempotency
+        ├── 002-seed-policies.sql        # context: seed (dbms: postgresql, relative dates)
+        ├── 003-create-processed-event.sql  # Kafka idempotency
+        └── 004-perf-data.sql            # context: perf (~100k rows, dbms: postgresql)
+
+tools/seed/                          # deterministic seed generator (writes 002)
+perf/policies-load.js                # k6 load test
 ```
 
 ## Java 25 compatibility
@@ -81,7 +85,7 @@ src/main/resources/
 - Use `BigDecimal` for money, `LocalDate` for dates, `Instant` for timestamps, and `UUID` for IDs.
 - `PolicyStatus`, `LineOfBusiness`, `Region` and `Currency` are enums end to end (D15). They're stored as VARCHAR with CHECK constraints.
 - `policy.version` is a technical optimistic-locking column (D16). It's never exposed in the API.
-- **NOTES.md is binding.** Decisions D1–D21 and assumptions A1–A12 override anything else. If a task conflicts with them, stop and ask.
+- **NOTES.md is binding.** Decisions D1–D26 and assumptions A1–A13 override anything else. If a task conflicts with them, stop and ask.
 - Page `size` defaults to 20 and is capped at 100. Sort is whitelisted to known fields. Reject unknown fields with a 400.
 - Every error response is a `ProblemDetail` with `type`, `title`, `status`, `detail`, `instance` and `correlationId`.
 - Never log full request bodies or PII beyond policy IDs.

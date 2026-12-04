@@ -9,7 +9,8 @@ List and detail endpoints: **p95 < 300 ms with 50 concurrent sessions** (from th
 ## How to run
 
 ```bash
-docker compose up --build -d
+docker compose down -v
+LIQUIBASE_CONTEXTS=seed,perf docker compose up --build -d
 k6 run perf/policies-load.js
 ```
 
@@ -22,7 +23,7 @@ Thresholds: `http_req_duration p(95)<300`, `http_req_failed rate<0.01`.
 |---|---|
 | Machine | _TODO (CPU / RAM)_ |
 | Docker resources | _TODO_ |
-| Dataset | _TODO rows_ |
+| Dataset | ~100k rows (`seed` + `perf` contexts, D25) |
 
 ## Results
 

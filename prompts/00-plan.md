@@ -12,4 +12,4 @@ Do NOT write any code in this step. Caching and Kafka are REQUIRED scope (decisi
 Keep the answer under 400 words. I will decide and update NOTES.md myself.
 
 ---
-_Outcome of this phase: see the "Phase 0 review" table in NOTES.md (D1–D21, A1–A12)._
+_Outcome of this phase: see the "Phase 0 review" table in NOTES.md (D1–D26, A1–A13)._

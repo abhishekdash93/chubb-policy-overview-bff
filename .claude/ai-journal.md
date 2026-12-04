@@ -8,7 +8,7 @@
 
 | Phase | Accepted | Challenged | Overrode |
 |---|---|---|---|
-| 0 Plan | 24 | 1 | 2 |
+| 0 Plan | 39 | 2 | 2 |
 | 1 Scaffold | | | |
 | 2 OpenAPI | | | |
 | 3 Database | | | |
@@ -63,6 +63,9 @@
   - ⚠️ Stale-event check against `updatedAt`: wrong signal, because `updatedAt` also changes on flag, so valid events would be dropped. I used per-key ordering + a transition table instead (D17, A9).
   - ✅ Optimistic locking: accepted and extended. My first idea was one bulk conditional UPDATE; on the re-check Claude pointed out it only returns a total count, not *which* IDs changed. Switched to batched per-ID conditional UPDATEs: still atomic, still portable, and each count tells me exactly which IDs were newly flagged (D16).
   - ✅ Re-check also caught: no visible effect of evicting on flag (→ `flaggedCount`, D19), `uniqueItems` silently dropping duplicates (→ `List` + 400), unstable paging (→ `id` tie-breaker, D9), untraceable lost events (→ ERROR log, D11). Open questions decided as A10–A12, D20, D21.
+  - ✅ Third pass: relative seed dates (D24), a 100k-row `perf` context so p95 means something (D25), short Kafka producer timeouts so a broker outage can't stall HTTP (D26), click-through filters (D22), insert-first idempotency.
+  - ⚠️ Challenged: Claude suggested silently de-duplicating flag IDs. I kept the 400: idempotency is about repeating a request, and a duplicate inside one request is a front-end bug worth surfacing (A2).
+  - ✅ Final re-check caught two flaws in my own fixes: per-send timeouts still add up to ~200 s for 100 IDs (→ `@Async` bounded publisher, stop after the first failure, D26), and a PK violation aborts a Postgres transaction, so it can't be skipped inside it (→ existence check + roll back and treat as duplicate outside the transaction, A9).
   - ✅ Region enum: accepted, and applied to Currency too (D15). ✅ Hand-written mappers (D14), singleton containers (D12), toolchain spike (phase 1).
   - ❌ Dropped `reason`: kept it as optional; it's useful context in the event.
-- **Outcome / files touched:** `NOTES.md` (D1–D21, A1–A12, Phase 0 review table), `CLAUDE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/EVENTS.md`, `docs/DEMO.md`, `prompts/01–10`
+- **Outcome / files touched:** `NOTES.md` (D1–D26, A1–A13, Phase 0 review table), `CLAUDE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/EVENTS.md`, `docs/DEMO.md`, `prompts/01–10`

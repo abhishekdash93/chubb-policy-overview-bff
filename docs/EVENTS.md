@@ -60,8 +60,8 @@ Partitions: 3 per topic, DLT included (D21). Topics are created by the app; brok
 
 ## Delivery guarantees and idempotency
 
-- **Producer:** at-least-once after commit. **Known gap:** if Kafka is down after the commit, the event is lost; the failure is logged at ERROR with `eventId`, `policyId` and `correlationId`. The fix is the transactional outbox pattern (see "Future work").
-- **Consumer:** at-least-once delivery, made **effectively-once** by the `processed_event(event_id PK, processed_at)` table. The insert and the status update share one transaction, and a duplicate `eventId` is skipped and logged.
+- **Producer:** at-least-once after commit, published off the request thread (`@Async`, bounded executor); after the first failed send in a batch the rest are logged as lost rather than attempted (D26). **Known gap:** if Kafka is down after the commit, the event is lost; the failure is logged at ERROR with `eventId`, `policyId` and `correlationId`. The fix is the transactional outbox pattern (see "Future work").
+- **Consumer:** at-least-once delivery, made **effectively-once** by the `processed_event(event_id PK, processed_at)` table. An existence check skips ordinary redeliveries. Otherwise the row is inserted **first**, in the same transaction as the status update. If two consumers race, the primary-key violation rolls that transaction back (Postgres aborts it), and the listener treats it as a duplicate: logged, acknowledged, never retried or sent to the DLT. Retention: 30 days, cleanup job not built (NOTES).
 - **Processing rules (NOTES A9):**
 
   | Situation | Handling |

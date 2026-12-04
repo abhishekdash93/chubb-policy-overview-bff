@@ -5,7 +5,9 @@ Following CLAUDE.md:
 **Step 1: toolchain spike (do this first, then stop and report).** On Java 25, with pinned plugin versions, prove that:
 (a) `openapi-generator-maven-plugin` generates and compiles an interface from a throwaway one-path spec (`openApiNullable=false`, `useSpringBoot3=true`);
 (b) JaCoCo instruments and reports a dummy unit test;
-(c) Surefire and Failsafe both run.
+(c) Surefire and Failsafe both run;
+(d) a Testcontainers smoke IT starts a `postgres:17-alpine` container against my Docker Engine (if it fails with "client version too old", override the Boot-managed `testcontainers.version`);
+(e) a Mockito test runs without the dynamic-agent warning, with Mockito added as `-javaagent` in the Surefire `argLine`.
 If anything fails on Java 25, show the error and propose a fix. Never lower the Java version. Once it passes, delete the spike files.
 
 **Step 2: scaffold.**
