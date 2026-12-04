@@ -1,0 +1,26 @@
+# All values can be overridden with environment variables (see .env.example).
+# Defaults are for local development only; no real secrets belong here.
+spring:
+  application:
+    name: policy-overview-bff
+  datasource:
+    # Not used until phase 3 (DataSource auto-configuration is excluded for now).
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/policydb}
+    username: ${DB_USERNAME:policy}
+    password: ${DB_PASSWORD:policy}
+  liquibase:
+    enabled: false # phase 3 enables it
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

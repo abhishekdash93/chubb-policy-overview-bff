@@ -69,3 +69,11 @@
   - ✅ Region enum: accepted, and applied to Currency too (D15). ✅ Hand-written mappers (D14), singleton containers (D12), toolchain spike (phase 1).
   - ❌ Dropped `reason`: kept it as optional; it's useful context in the event.
 - **Outcome / files touched:** `NOTES.md` (D1–D26, A1–A13, Phase 0 review table), `CLAUDE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/EVENTS.md`, `docs/DEMO.md`, `prompts/01–10`
+
+### [Phase 1] Java 25 toolchain spike and scaffold
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/01-scaffold.md`
+- **What Claude proposed:** Ran a throwaway spike first (one-path spec through openapi-generator 7.28.0, JaCoCo 0.8.16, Surefire/Failsafe 3.5.6, Testcontainers 1.21.4 against Docker 29, Mockito 5.17 as `-javaagent`), all green on Java 25 with no override needed, then deleted it. Added `-Xshare:off` to the test `argLine` to silence the class-sharing warning the Mockito agent causes. Scaffolded on Spring Boot 3.5.16 with a Maven 3.9.16 wrapper (SHA-256 pinned), layered packages with `package-info.java`, DataSource auto-config excluded until phase 3, and a smoke test that `/actuator/health` is UP without a DB. Also checked ArchUnit 1.5.1 against Java 25 bytecode with a temporary test (deleted). Untracked `.idea/.gitignore`, which the first commit included.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `.gitignore`, `.env.example`, `src/main/resources/application.yml`, `PolicyOverviewBffApplication.java`, 7 × `package-info.java`, `PolicyOverviewBffApplicationTest.java`

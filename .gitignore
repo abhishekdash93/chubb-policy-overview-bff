@@ -1,0 +1,25 @@
+# Build output
+target/
+
+# Environment and secrets
+.env
+*.env.local
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.project
+.classpath
+.settings/
+
+# Claude Code local settings (personal; the shared settings.json is committed)
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
