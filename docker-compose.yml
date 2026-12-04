@@ -1,0 +1,22 @@
+# One-command local stack. Values come from .env (see .env.example) with local defaults,
+# so `docker compose up` works on a fresh clone with no edits.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: policydb
+      POSTGRES_USER: ${POSTGRES_USER:-policy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-policy}
+    ports:
+      # Host port is configurable in case 5432 is taken by a local PostgreSQL install.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - policy-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d policydb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  policy-db-data:

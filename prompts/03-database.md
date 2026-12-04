@@ -9,4 +9,5 @@
 - `changes/004-perf-data.sql` with `context:perf` (D25): ~100k rows generated with `generate_series`, the same distribution rules, policy numbers that don't clash with the seed, and a rollback. It never runs by default.
 - Enable Liquibase in application.yml with `spring.liquibase.contexts: ${LIQUIBASE_CONTEXTS:seed}`.
 
-Show me the DATABASECHANGELOG rows and the distribution query results (counts per status/LoB/region) after running.
+Show me the DATABASECHANGELOG rows and the distribution query results (counts per status/LoB/region) after running
+.

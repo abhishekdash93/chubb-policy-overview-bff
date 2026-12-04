@@ -165,6 +165,13 @@
                         <goals>
                             <goal>prepare-agent</goal>
                         </goals>
+                        <configuration>
+                            <!-- Instrument only our classes: instrumenting Spring/Hibernate/Tomcat
+                                 made test context startup ~6x slower for no report value. -->
+                            <includes>
+                                <include>com/chubb/apac/policy/**</include>
+                            </includes>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>report</id>

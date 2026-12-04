@@ -1,0 +1,6 @@
+# Master changelog. One formatted-SQL file per change, applied in this order.
+# Never edit a changeset that has been applied: add a new file instead.
+databaseChangeLog:
+  - include:
+      file: changes/001-create-policy-table.sql
+      relativeToChangelogFile: true
