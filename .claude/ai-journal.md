@@ -77,3 +77,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `.gitignore`, `.env.example`, `src/main/resources/application.yml`, `PolicyOverviewBffApplication.java`, 7 × `package-info.java`, `PolicyOverviewBffApplicationTest.java`
+
+### [Phase 2] OpenAPI contract and code generation
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/02-openapi.md` (plan mode, two checkpoints: YAML review, then generation)
+- **What Claude proposed:** Wrote `policies-api.yaml` (4 paths, 14 schemas, shared `BadRequest`/`NotFound`/`InternalError` problem responses with named examples), validated it with the openapi-generator CLI and a throwaway generation into the scratchpad before review. Asked two questions: optional `errors[]` on `Problem` (dev chose to add it) and how to serve the static file (dev chose a `WebMvcConfigurer`). In step B, `springdoc.api-docs.enabled=false` turned Swagger UI off too (springdoc's core config is conditional on that property); Claude stopped and offered three options instead of quietly re-enabling it. Dev chose: keep api-docs on, Swagger UI loads only the static spec, test asserts that.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `src/main/resources/openapi/policies-api.yaml`, `pom.xml` (generator plugin), `application.yml` (springdoc), `infrastructure/config/OpenApiSpecWebConfig.java`, `OpenApiContractTest.java`

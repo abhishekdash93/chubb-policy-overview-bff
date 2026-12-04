@@ -15,6 +15,13 @@ server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 
+springdoc:
+  # Swagger UI loads the static contract, the same file the interfaces are generated from.
+  # api-docs stays enabled only because springdoc turns Swagger UI off with it;
+  # the code-derived /v3/api-docs is not the contract and the UI does not use it.
+  swagger-ui:
+    url: /openapi/policies-api.yaml
+
 management:
   endpoints:
     web:
