@@ -103,7 +103,7 @@ flowchart LR
     PUB -->|after commit| EX[kafkaPublisher executor<br/>2 threads, queue 500]
     EX -->|PublishBatchTask| T1[[policy.flagged-for-review.v1]]
     T2[[policy.status-changed.v1]] --> L[PolicyStatusChangedListener]
-    L --> SCS[PolicyStatusChangeService<br/>@Transactional]
+    L --> SCS["PolicyStatusChangeService<br/>@Transactional"]
     SCS -->|ProcessedEventRepository port| PE[(processed_event)]
     SCS -->|PolicyRepository port| P[(policy)]
     SCS -->|PolicySummaryCacheInvalidator port| C[(summary cache)]

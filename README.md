@@ -7,9 +7,12 @@ Backend-for-Frontend service that aggregates, transforms and serves insurance po
 - **Stack:** Java 25 · Spring Boot 3.5 · PostgreSQL 17 · Liquibase · OpenAPI 3 (contract-first) · Caffeine cache · Kafka (KRaft) · Testcontainers · k6
 - **Endpoints:** list/search policies (multi-select filters, free-text search, sort, paging), get a policy, bulk-flag for review, portfolio summary
 - **Events:** publishes `PolicyFlaggedForReview`; consumes `PolicyStatusChanged` idempotently, with a dead-letter topic
-- **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Plan](docs/IMPLEMENTATION_PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Events](docs/EVENTS.md) · [Performance](docs/PERFORMANCE.md) · [Demo script](docs/DEMO.md) · [Decisions & assumptions](NOTES.md) · [AI journal](.claude/ai-journal.md) · [Prompts](prompts/)
+- **New here?** Start with the [high-level design and onboarding guide](docs/HLD.md): diagrams of every flow, from client to database, cache and Kafka, plus what each endpoint can do.
+- **Docs:** [HLD / onboarding](docs/HLD.md) · [Requirements](docs/REQUIREMENTS.md) · [Plan](docs/IMPLEMENTATION_PLAN.md) · [Architecture](docs/ARCHITECTURE.md) · [Events](docs/EVENTS.md) · [Performance](docs/PERFORMANCE.md) · [Demo script](docs/DEMO.md) · [Decisions & assumptions](NOTES.md) · [AI journal](.claude/ai-journal.md) · [Prompts](prompts/)
 
 ## Architecture
+
+> This diagram is the summary. **[docs/HLD.md](docs/HLD.md)** walks through each flow step by step: list and search, summary cache hit and miss, flag → cache eviction → Kafka, and status-change consumption with the DLT. It also covers the data model and a code map.
 
 ```mermaid
 flowchart LR
