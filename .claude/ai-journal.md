@@ -93,3 +93,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `docker-compose.yml`, `.env.example`, `application.yml`, `PolicyOverviewBffApplication.java` (exclusion removed), `db/changelog/**`, `tools/seed/SeedGenerator.java`, `pom.xml` (JaCoCo includes), `AbstractIntegrationTest.java`, `*IT.java`
+
+### [Phase 4] Domain, services and persistence adapter
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/04-core-features.md` (plan mode: class list per package approved before coding)
+- **What Claude proposed:** Framework-free domain (records/enums, `PolicyStatus.canTransitionTo`, sort whitelist as `PolicySortField`, `from > to` check in `PolicySearchCriteria`), a `PolicyRepository` port that takes "today"/"now" from the service's `Clock` so the list's expiring filter and the summary agree (D22), three services, and a JPA adapter with Specifications plus the D16 batched conditional UPDATEs via `JdbcTemplate` (fails fast on `SUCCESS_NO_INFO`). Asked two questions: time zone for "today" (dev chose UTC) and renaming the prompt's `PageRequest` to `PageQuery` to avoid clashing with Spring Data (dev agreed). Added `ddl-auto: validate` and a rolled-back `PolicyPersistenceAdapterIT` (not in the prompt) so the flag SQL, LIKE escaping and paging tie-breaker are tested now rather than in phase 6.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `domain/model/*`, `domain/exception/*`, `domain/port/PolicyRepository.java`, `service/*Service.java`, `infrastructure/persistence/*`, `infrastructure/config/ClockConfig.java`, `application.yml`, unit tests for status/criteria/services, `PolicyPersistenceAdapterIT`
