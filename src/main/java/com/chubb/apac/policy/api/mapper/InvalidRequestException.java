@@ -1,4 +1,4 @@
-package com.chubb.apac.policy.api;
+package com.chubb.apac.policy.api.mapper;
 
 /**
  * A request that is well-formed but not acceptable at the API boundary and that bean validation

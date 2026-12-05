@@ -1,6 +1,5 @@
 package com.chubb.apac.policy.api.mapper;
 
-import com.chubb.apac.policy.api.InvalidRequestException;
 import com.chubb.apac.policy.api.generated.model.ExpiringSoon;
 import com.chubb.apac.policy.api.generated.model.FlagPoliciesResponse;
 import com.chubb.apac.policy.api.generated.model.PolicyPage;

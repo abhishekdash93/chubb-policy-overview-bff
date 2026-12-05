@@ -1,6 +1,5 @@
 package com.chubb.apac.policy.api.mapper;
 
-import com.chubb.apac.policy.api.InvalidRequestException;
 import com.chubb.apac.policy.domain.model.PolicySort;
 import com.chubb.apac.policy.domain.model.PolicySortField;
 import com.chubb.apac.policy.domain.model.SortDirection;

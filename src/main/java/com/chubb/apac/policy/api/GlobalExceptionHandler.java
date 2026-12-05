@@ -1,5 +1,6 @@
 package com.chubb.apac.policy.api;
 
+import com.chubb.apac.policy.api.mapper.InvalidRequestException;
 import com.chubb.apac.policy.domain.exception.DuplicatePolicyIdsException;
 import com.chubb.apac.policy.domain.exception.InvalidSearchCriteriaException;
 import com.chubb.apac.policy.domain.exception.PolicyNotFoundException;

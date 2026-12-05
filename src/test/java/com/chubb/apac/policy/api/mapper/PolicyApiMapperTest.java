@@ -3,7 +3,6 @@ package com.chubb.apac.policy.api.mapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.chubb.apac.policy.api.InvalidRequestException;
 import com.chubb.apac.policy.domain.model.Currency;
 import com.chubb.apac.policy.domain.model.LineOfBusiness;
 import com.chubb.apac.policy.domain.model.Policy;
