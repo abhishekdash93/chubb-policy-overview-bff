@@ -7,7 +7,14 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/policydb}
     username: ${DB_USERNAME:policy}
     password: ${DB_PASSWORD:policy}
+    hikari:
+      # 50 concurrent sessions share this pool: a request holds a connection for only a few ms.
+      # Kept at Hikari's default (dev decision, phase 7); set explicitly so it is visible and tunable.
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
   jpa:
+    # No lazy loading in the web layer: controllers only see domain records, and a connection is
+    # never held for the whole request.
+    open-in-view: false
     hibernate:
       # Liquibase owns the schema; Hibernate only checks that the entities match it at startup.
       ddl-auto: validate

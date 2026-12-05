@@ -1,5 +1,5 @@
-# One-command local stack. Values come from .env (see .env.example) with local defaults,
-# so `docker compose up` works on a fresh clone with no edits.
+# One-command stack: `docker compose up --build`. Values come from .env (see .env.example) through
+# variable interpolation, each with a default, so a fresh clone works with no .env and no edits.
 services:
   db:
     image: postgres:17-alpine
@@ -17,6 +17,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    build: .
+    image: policy-overview-bff:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is `db:5432`, whatever DB_URL in .env says
+      # (that one is for running the app on the host, e.g. from the IDE).
+      DB_URL: jdbc:postgresql://db:5432/policydb
+      DB_USERNAME: ${POSTGRES_USER:-policy}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-policy}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-seed}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
 
 volumes:
   policy-db-data:

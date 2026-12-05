@@ -1,0 +1,15 @@
+# Keep the build context small and secret-free: only pom, wrapper and src are needed.
+.git
+.github
+.idea
+.vscode
+.claude
+*.iml
+target
+.env
+*.env.local
+*.log
+docs
+perf
+prompts
+tools
