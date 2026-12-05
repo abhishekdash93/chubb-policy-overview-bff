@@ -8,5 +8,8 @@ databaseChangeLog:
       file: changes/002-seed-policies.sql   # context: seed (dev data, Postgres-only)
       relativeToChangelogFile: true
   - include:
+      file: changes/003-create-processed-event.sql   # consumer idempotency (A9)
+      relativeToChangelogFile: true
+  - include:
       file: changes/004-perf-data.sql       # context: perf (~100k rows, Postgres-only, never on by default)
       relativeToChangelogFile: true

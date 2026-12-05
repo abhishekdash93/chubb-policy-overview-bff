@@ -80,6 +80,16 @@ public class PolicyEntity {
         // for JPA
     }
 
+    /**
+     * The only mutation through JPA: a consumed status change (A9). Hibernate adds
+     * {@code AND version = ?} to the UPDATE and bumps the version, so a concurrent change fails
+     * with an optimistic-lock exception instead of being lost (D16).
+     */
+    void changeStatus(PolicyStatus newStatus, Instant now) {
+        this.status = newStatus;
+        this.updatedAt = now;
+    }
+
     public UUID getId() {
         return id;
     }

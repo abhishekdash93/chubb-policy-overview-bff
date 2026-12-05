@@ -37,6 +37,16 @@ public interface PolicyRepository {
      */
     Set<UUID> flagIfNotFlagged(Collection<UUID> ids, Instant now);
 
+    /** Policy number per ID, for the IDs that exist. */
+    Map<UUID, String> findPolicyNumbers(Collection<UUID> ids);
+
+    /**
+     * Sets the status of an existing policy and bumps {@code updatedAt}. Goes through the
+     * optimistic-locking version (D16), so a concurrent change to the same policy fails the
+     * caller's transaction instead of being overwritten.
+     */
+    void changeStatus(UUID id, PolicyStatus newStatus, Instant now);
+
     /** Count per status; statuses without policies may be absent. */
     Map<PolicyStatus, Long> countByStatus();
 

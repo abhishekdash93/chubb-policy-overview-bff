@@ -83,7 +83,7 @@ class SummaryCacheIT extends AbstractIntegrationTest {
         long before = summaryService.getSummary(30).flaggedCount();
         summaryService.getSummary(30); // hit
 
-        flaggingService.flag(List.of(id));
+        flaggingService.flag(List.of(id), null);
         PolicySummary after = summaryService.getSummary(30);
 
         assertThat(after.flaggedCount()).isEqualTo(before + 1);
@@ -96,7 +96,7 @@ class SummaryCacheIT extends AbstractIntegrationTest {
                 "SELECT id FROM policy WHERE flagged_for_review ORDER BY policy_number LIMIT 1", UUID.class);
         summaryService.getSummary(30);
 
-        flaggingService.flag(List.of(alreadyFlagged, UUID.randomUUID()));
+        flaggingService.flag(List.of(alreadyFlagged, UUID.randomUUID()), null);
         summaryService.getSummary(30);
 
         verify(repository, times(1)).countFlagged();

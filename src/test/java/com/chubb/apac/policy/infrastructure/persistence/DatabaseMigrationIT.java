@@ -24,7 +24,8 @@ class DatabaseMigrationIT extends AbstractIntegrationTest {
         List<String> applied = jdbc.queryForList(
                 "SELECT id FROM databasechangelog ORDER BY orderexecuted", String.class);
 
-        assertThat(applied).containsExactly("001-create-policy-table", "002-seed-policies");
+        assertThat(applied).containsExactly(
+                "001-create-policy-table", "002-seed-policies", "003-create-processed-event");
         assertThat(count("SELECT COUNT(*) FROM policy")).isEqualTo(240);
     }
 

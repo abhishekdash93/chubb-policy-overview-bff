@@ -178,3 +178,27 @@
   - ✅ Cache advice ordered outside the transaction advice: a hit opens no transaction. Claude's mutation check showed today's default order works too, so this is a guarantee rather than a fix.
   - ✅ No caching of list pages (D10).
 - **Outcome / files touched:** `pom.xml` (cache starter, Caffeine), `domain/port/PolicySummaryCacheInvalidator`, `infrastructure/cache/*`, `PolicySummaryService`, `PolicyFlaggingService`, `application.yml`, `.env.example`, `docker-compose.yml`, tests (`CaffeineSummaryCacheInvalidatorTest`, `SummaryCacheIT`, flagging service test, IT base class), `docs/ARCHITECTURE.md`, `docs/DEMO.md` (section 2), `NOTES.md`
+
+### [Phase 9] Kafka producer, idempotent consumer and DLT
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/09-kafka.md` (plan mode)
+- **What Claude proposed:**
+  - **Two questions, answered before coding:**
+    - D26 asked for an `@Async` publisher whose rejection handler logs each lost event, but an `@Async` rejection handler only sees an opaque `Runnable`. Dev chose an explicit `PublishBatchTask` on the bounded executor, handed over by an after-commit hook, the same pattern as the phase 8 cache invalidator.
+    - D20 said Kafka health is visible, but Boot 3.5 has no Kafka indicator. Dev chose a small `AdminClient` indicator, kept out of readiness.
+  - **Gap found and fixed:** the flag `reason` was dropped by the controller. It now reaches the event.
+  - **Consumer:** the service records the event ID first, through a JDBC INSERT that runs at once, so a racing duplicate fails before any update. A PK clash maps to a domain `DuplicateEventException`, which the listener catches outside the transaction.
+  - **ArchUnit:** it caught a `domain.model` ↔ `domain.exception` cycle, so the new exception carries status names, not the enum.
+  - **First full run, two real problems:**
+    - Spring Kafka 3.x dead-letters to `<topic>-dlt`, not `.DLT` as D21 assumed. With auto-create off, every DLT publish failed and the partition was retried indefinitely. The destination is now set explicitly.
+    - Several cached test contexts each ran a consumer in the same group, so events went to the wrong context. Now only the messaging ITs' context runs the listener.
+  - **Smoke test:** in a separate compose project, the full demo flow worked: exactly 1 event, duplicate skipped, invalid transition and malformed JSON both in the DLT with `dlt-reason`, and Kafka UI online. It also showed that Git Bash rewrites `/opt/...` paths, which is now documented.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:**
+  - **Build and config:** `pom.xml` (spring-kafka, awaitility, spring-kafka-test), `docker-compose.yml` (kafka, kafka-ui under `tools`), `application.yml`, `.env.example`, `db/changelog` (`003-create-processed-event.sql`)
+  - **Domain:** `PolicyFlaggedEvent`, `StatusChangeOutcome`, `InvalidStatusTransitionException`, `DuplicateEventException`, ports `PolicyEventPublisher` and `ProcessedEventRepository`, two `PolicyRepository` methods
+  - **Service and API:** `PolicyFlaggingService`, new `PolicyStatusChangeService`, `PolicyController` (reason)
+  - **Infrastructure:** `infrastructure/persistence` (`ProcessedEventAdapter`, entity mutator, adapter), `infrastructure/messaging/*`
+  - **Tests:** unit (status change, flagging events, publish task, listener), ITs (`FlaggedEventIT`, `StatusChangeConsumerIT`, `StatusChangeRaceIT`, `KafkaDownFlagIT`), the IT base class, migration ITs (changeset count)
+  - **Docs:** `docs/EVENTS.md`, `docs/DEMO.md` §3–4, `docs/ARCHITECTURE.md`, `NOTES.md` (D20, D21, D26)

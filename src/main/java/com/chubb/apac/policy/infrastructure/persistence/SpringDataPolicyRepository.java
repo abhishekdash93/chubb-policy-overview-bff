@@ -18,6 +18,12 @@ interface SpringDataPolicyRepository extends JpaRepository<PolicyEntity, UUID>, 
     Set<UUID> findExistingIds(@Param("ids") Collection<UUID> ids);
 
     @Query("""
+            select new com.chubb.apac.policy.infrastructure.persistence.PolicyNumberRow(p.id, p.policyNumber)
+            from PolicyEntity p
+            where p.id in :ids""")
+    List<PolicyNumberRow> findPolicyNumbers(@Param("ids") Collection<UUID> ids);
+
+    @Query("""
             select new com.chubb.apac.policy.infrastructure.persistence.StatusCountRow(p.status, count(p))
             from PolicyEntity p
             group by p.status""")

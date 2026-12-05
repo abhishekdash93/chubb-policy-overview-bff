@@ -1,5 +1,6 @@
 package com.chubb.apac.policy.infrastructure.persistence;
 
+import com.chubb.apac.policy.domain.exception.PolicyNotFoundException;
 import com.chubb.apac.policy.domain.model.PageQuery;
 import com.chubb.apac.policy.domain.model.PageResult;
 import com.chubb.apac.policy.domain.model.Policy;
@@ -17,6 +18,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +104,23 @@ class PolicyPersistenceAdapter implements PolicyRepository {
             }
         }
         return Set.copyOf(flagged);
+    }
+
+    @Override
+    public Map<UUID, String> findPolicyNumbers(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> numbers = new HashMap<>();
+        repository.findPolicyNumbers(ids).forEach(row -> numbers.put(row.id(), row.policyNumber()));
+        return Map.copyOf(numbers);
+    }
+
+    /** Loads the entity and changes it; the UPDATE (with the version check) runs at flush/commit. */
+    @Override
+    public void changeStatus(UUID id, PolicyStatus newStatus, Instant now) {
+        PolicyEntity entity = repository.findById(id).orElseThrow(() -> new PolicyNotFoundException(id));
+        entity.changeStatus(newStatus, now);
     }
 
     @Override

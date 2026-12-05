@@ -23,6 +23,22 @@ spring:
     # `seed` = 240 demo rows; add `perf` for ~100k load-test rows (D25).
     # For schema only, use `none`. Never leave it empty: Liquibase then runs EVERY changeset, perf included.
     contexts: ${LIQUIBASE_CONTEXTS:seed}
+  kafka:
+    # Host listener of the compose broker; inside compose the app uses kafka:9092.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9094}
+    producer:
+      acks: all
+      properties:
+        # D26: a broker outage must fail fast, never stall publishing for long.
+        max.block.ms: 2000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+        # No Java type headers: the topic and the envelope define the type (docs/EVENTS.md).
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:policy-overview-bff}
+      # A new group starts at the beginning, so events sent before the first start are not skipped.
+      auto-offset-reset: earliest
 
 server:
   port: ${SERVER_PORT:8080}
@@ -41,6 +57,18 @@ app:
     summary-ttl: ${SUMMARY_CACHE_TTL:60s}
     # One entry per expiringWithinDays value (1-365), so 365 holds every possible key.
     summary-max-size: ${SUMMARY_CACHE_MAX_SIZE:365}
+  messaging:
+    # false = no Kafka at all (no publisher, consumer, topics or Kafka health); the core API still works.
+    enabled: ${MESSAGING_ENABLED:true}
+    retry:
+      # Transient consumer errors: 500 ms, 1 s, 2 s, then the DLT (A9). Invalid events skip retries.
+      max-retries: 3
+      initial-interval: 500ms
+      multiplier: 2.0
+    publisher:
+      # Bounded after-commit publisher (D26); a full queue logs each rejected event as lost.
+      threads: 2
+      queue-capacity: 500
 
 management:
   endpoints:
@@ -58,5 +86,6 @@ management:
         liveness:
           include: livenessState
         readiness:
-          # The DB is required to serve requests; Kafka will NOT be added here (D20).
+          # The DB is required to serve requests. Kafka is shown under /actuator/health but is NOT
+          # part of readiness (D20): a broker outage must not take the API out of the load balancer.
           include: readinessState,db

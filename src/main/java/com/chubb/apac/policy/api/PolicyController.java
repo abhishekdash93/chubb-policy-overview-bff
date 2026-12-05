@@ -57,7 +57,8 @@ public class PolicyController implements PoliciesApi {
 
     @Override
     public ResponseEntity<FlagPoliciesResponse> flagPolicies(FlagPoliciesRequest request) {
-        var result = flaggingService.flag(PolicyApiMapper.toPolicyIds(request.getPolicyIds()));
+        var result = flaggingService.flag(
+                PolicyApiMapper.toPolicyIds(request.getPolicyIds()), request.getReason());
         return ResponseEntity.ok(PolicyApiMapper.toDto(result));
     }
 

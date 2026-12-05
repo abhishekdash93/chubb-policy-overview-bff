@@ -42,7 +42,8 @@ class ChangelogRollbackIT extends AbstractIntegrationTest {
                             .addArgumentValue("contexts", "seed,perf")
                             .execute());
 
-            assertThat(count(connection, "SELECT COUNT(*) FROM databasechangelog")).isEqualTo(3);
+            assertThat(count(connection, "SELECT COUNT(*) FROM databasechangelog")).isEqualTo(4);
+            assertThat(count(connection, "SELECT COUNT(*) FROM processed_event")).isZero();
             assertThat(count(connection, "SELECT COUNT(*) FROM policy WHERE policy_number < 'POL-100000'"))
                     .isEqualTo(240);
             assertThat(count(connection, "SELECT COUNT(*) FROM policy WHERE policy_number >= 'POL-100000'"))

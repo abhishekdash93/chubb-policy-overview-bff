@@ -62,7 +62,7 @@ See `NOTES.md` (D1–D12). The rationale for the most-asked ones:
 | Key | `expiringWithinDays` (1–365). The summary is global (A10), so nothing else varies |
 | TTL | `app.cache.summary-ttl`, default **60 s** (`SUMMARY_CACHE_TTL`), expire-after-write |
 | Size | `app.cache.summary-max-size`, default **365** (`SUMMARY_CACHE_MAX_SIZE`): one entry per possible key |
-| Eviction | Whole cache cleared **after commit** of a write that changed data: a flag with at least one newly flagged policy; a consumed status change (phase 9). Both go through the domain port `PolicySummaryCacheInvalidator`; the adapter registers an after-commit hook, so a rollback never evicts |
+| Eviction | Whole cache cleared **after commit** of a write that changed data: a flag with at least one newly flagged policy; an applied status change from `policy.status-changed.v1` (not a no-op or duplicate). Both go through the domain port `PolicySummaryCacheInvalidator`; the adapter registers an after-commit hook, so a rollback never evicts |
 | Safety net | TTL. It bounds staleness for changes that bypass the app (manual SQL) and the small race where a read that started before the commit re-caches old figures just after the eviction |
 | Observability | INFO log `summary cache MISS – computing` (the method body only runs on a miss); `/actuator/caches`; `/actuator/metrics/cache.gets?tag=result:hit` (and `miss`), from Caffeine `recordStats` |
 | Staleness signal | `generatedAt` in the response is when the figures were computed, so clients can see their age |
@@ -75,7 +75,31 @@ See `NOTES.md` (D1–D12). The rationale for the most-asked ones:
 
 ## Messaging (Kafka)
 
-- _Topics, envelope, idempotency, error handling. See `docs/EVENTS.md`._
+Topics, schemas, retry policy and delivery guarantees are in `docs/EVENTS.md`; this is how the code is arranged.
+
+```mermaid
+flowchart LR
+    FS[PolicyFlaggingService] -->|PolicyEventPublisher port| PUB[KafkaPolicyEventPublisher]
+    PUB -->|after commit| EX[kafkaPublisher executor<br/>2 threads, queue 500]
+    EX -->|PublishBatchTask| T1[[policy.flagged-for-review.v1]]
+    T2[[policy.status-changed.v1]] --> L[PolicyStatusChangedListener]
+    L --> SCS[PolicyStatusChangeService<br/>@Transactional]
+    SCS -->|ProcessedEventRepository port| PE[(processed_event)]
+    SCS -->|PolicyRepository port| P[(policy)]
+    SCS -->|PolicySummaryCacheInvalidator port| C[(summary cache)]
+    L -. failure .-> EH[DefaultErrorHandler<br/>retry or not] -.-> DLT[[policy.status-changed.v1.DLT]]
+```
+
+| Concern | Where | Notes |
+|---|---|---|
+| Ports | `domain/port`: `PolicyEventPublisher`, `ProcessedEventRepository` | Services never see Kafka or JDBC types |
+| Publishing | `infrastructure/messaging`: `KafkaPolicyEventPublisher`, `PublishBatchTask`, `MessagingConfig#kafkaPublisher` | Envelopes built on the request thread (correlation ID from the MDC); after commit one task per request goes to the bounded executor (D26) |
+| Consuming | `PolicyStatusChangedListener` → `PolicyStatusChangeService` | The service owns the transaction (record event ID first, then apply); the listener catches a racing duplicate outside it (A9) |
+| Errors | `MessagingConfig#kafkaErrorHandler` | `ErrorHandlingDeserializer` for malformed JSON; non-retryable: invalid transition, unknown policy, invalid envelope; the rest: 3 retries with backoff, then the DLT with a `dlt-reason` header |
+| Switch | `app.messaging.enabled` | `false` = no topics, consumer, Kafka health or publishing (`NoOpPolicyEventPublisher`); the API still works |
+| Health | `KafkaHealthIndicator` | Visible as `kafka` in `/actuator/health`, not in readiness (D20) |
+
+The status change goes through the JPA entity, so its `@Version` check applies (D16); the flag path stays a conditional JDBC UPDATE. A status change leaves the review flag alone (A11).
 
 ## Trade-offs and future work
 

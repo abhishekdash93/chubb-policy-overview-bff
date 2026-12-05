@@ -205,7 +205,7 @@ class PolicyControllerTest {
 
         @Test
         void should_returnThreeLists_when_flagged() throws Exception {
-            when(flaggingService.flag(List.of(ID, ID_2))).thenReturn(new FlagResult(List.of(ID), List.of(ID_2), List.of()));
+            when(flaggingService.flag(List.of(ID, ID_2), "Premium looks high")).thenReturn(new FlagResult(List.of(ID), List.of(ID_2), List.of()));
 
             mvc.perform(flag("{\"policyIds\":[\"%s\",\"%s\"],\"reason\":\"Premium looks high\"}".formatted(ID, ID_2)))
                     .andExpect(status().isOk())
@@ -216,7 +216,7 @@ class PolicyControllerTest {
 
         @Test
         void should_return400ListingDuplicates_when_idsRepeat() throws Exception {
-            when(flaggingService.flag(anyList())).thenThrow(new DuplicatePolicyIdsException(Set.of(ID)));
+            when(flaggingService.flag(anyList(), any())).thenThrow(new DuplicatePolicyIdsException(Set.of(ID)));
 
             expectProblem(mvc.perform(flag("{\"policyIds\":[\"%s\",\"%s\"]}".formatted(ID, ID))), 400)
                     .andExpect(jsonPath("$.detail").value("policyIds contains duplicates: " + ID));
