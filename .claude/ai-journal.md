@@ -117,3 +117,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `api/PolicyApiIT.java`, `LayeredArchitectureTest.java`, `infrastructure/persistence/PolicySpecificationsTest.java`, `PolicyPersistenceAdapterTest.java`, `domain/model/PageQueryTest.java`, 2 new cases in `PolicyControllerTest`; `InvalidRequestException` moved `api` → `api.mapper` (imports updated)
+
+### [Phase 7] Docker Compose and performance
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/07-docker-perf.md`
+- **What Claude proposed:** Multi-stage Dockerfile (pinned `mvnw` in `maven:3-eclipse-temurin-25` with a BuildKit cache for `~/.m2` → `eclipse-temurin:25-jre`, non-root `app` user, read-only app jar, `MaxRAMPercentage=75`, `ExitOnOutOfMemoryError`). Found the JRE image has no curl/wget and asked how to health-check; dev chose a raw HTTP GET over bash `/dev/tcp`. Asked about Hikari sizing (proposed 20); dev chose the default 10, set explicitly via `DB_POOL_MAX_SIZE`. Compose `app` service uses interpolation with defaults (not `env_file`) and hard-wires `DB_URL` to `db:5432` so a host-oriented `.env` can't break the container. First image build failed checksum validation: the build image lacks `unzip`, so mvnw silently switched to the `.tar.gz` distribution (different SHA-256 from the pinned `.zip`); verified the zip hash matched, then installed `unzip` in the build stage only. k6 script: 10 s ramp + 60 s at 50 VUs, 60/40 list/detail, random multi-value filters, sort, pages and `q`, per-endpoint p95 thresholds. Ran it against a separate compose project (own volume, port 5434) so the dev database was not dropped: all thresholds passed (p95 74 ms overall, list 92 ms, detail 9 ms, 0 errors). Results table left for the dev.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `application.yml` (Hikari, open-in-view), `.env.example`, `perf/policies-load.js`, `docs/PERFORMANCE.md`
