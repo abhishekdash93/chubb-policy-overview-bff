@@ -101,3 +101,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `domain/model/*`, `domain/exception/*`, `domain/port/PolicyRepository.java`, `service/*Service.java`, `infrastructure/persistence/*`, `infrastructure/config/ClockConfig.java`, `application.yml`, unit tests for status/criteria/services, `PolicyPersistenceAdapterIT`
+
+### [Phase 5] API layer, errors and cross-cutting concerns
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/05-api-crosscutting.md`
+- **What Claude proposed:** A thin `PolicyController` implementing the generated `PoliciesApi`, hand-written `PolicyApiMapper` plus a whitelist `PolicySortParser`, and a `GlobalExceptionHandler` extending `ResponseEntityExceptionHandler` so Spring's own errors (404 route, 405, 415) also become `ProblemDetail` with `correlationId`. Noticed the generated interface is `@Validated` (parameter errors arrive as `ConstraintViolationException`) and handled both validation paths with `errors[{field, message}]`. Kept `api` independent of `infrastructure` by reading the correlation ID from the contract's `X-Correlation-Id` response header. Correlation filter rejects unsafe incoming IDs (log injection); request log omits the query string because `q` may hold a policyholder name; actuator requests log at DEBUG. Rejected `null` IDs in a flag body (the schema doesn't). First test run caught that Spring passes a null body for its own exceptions, so 405 lacked `correlationId`; fixed.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `api/PolicyController.java`, `api/GlobalExceptionHandler.java`, `api/InvalidRequestException.java`, `api/mapper/*`, `infrastructure/config/CorrelationIdFilter.java`, `RequestLoggingFilter.java`, `logback-spring.xml`, `application.yml` (health groups), `PolicyControllerTest` (@WebMvcTest), mapper/parser/filter tests, readiness IT
