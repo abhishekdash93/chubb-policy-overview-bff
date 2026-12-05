@@ -202,3 +202,15 @@
   - **Infrastructure:** `infrastructure/persistence` (`ProcessedEventAdapter`, entity mutator, adapter), `infrastructure/messaging/*`
   - **Tests:** unit (status change, flagging events, publish task, listener), ITs (`FlaggedEventIT`, `StatusChangeConsumerIT`, `StatusChangeRaceIT`, `KafkaDownFlagIT`), the IT base class, migration ITs (changeset count)
   - **Docs:** `docs/EVENTS.md`, `docs/DEMO.md` §3–4, `docs/ARCHITECTURE.md`, `NOTES.md` (D20, D21, D26)
+
+### [Phase 10] Finalise: docs, demo verification, audit and examiner check
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/10-finalize.md`
+- **What Claude proposed:**
+  - Ran `./mvnw clean verify` (144 unit + 52 integration tests green; 96.0 % instruction / 86.6 % branch coverage of hand-written code) and every demo step against a fresh compose stack. `docs/DEMO.md` now holds the real commands and output.
+  - Wrote the README from the skeleton and added a "Final state vs NOTES.md" table to `docs/ARCHITECTURE.md`.
+  - Audited the repo and listed the findings without fixing them. Main ones: `main` on GitHub holds only the initial commit; phase 7 k6 numbers were never recorded in `docs/PERFORMANCE.md` (NOTES says 92 ms, the journal 74 ms); `spring-kafka-test` is unused; dead-lettered events leave no app log line; the coverage report counts generated DTOs.
+  - Simulated an examiner from a fresh clone and drafted 10 likely panel questions.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `README.md`, `docs/DEMO.md`, `docs/ARCHITECTURE.md`, `.claude/ai-journal.md`; `docs/PERFORMANCE.md` after the k6 re-run

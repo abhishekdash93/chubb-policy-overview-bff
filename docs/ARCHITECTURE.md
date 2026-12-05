@@ -6,11 +6,12 @@
 
 ```mermaid
 flowchart LR
-    FE[Policy Overview Dashboard<br/>front-end] -->|REST /api/v1| BFF[Policy Management BFF<br/>Spring Boot]
+    FE[Policy Overview Dashboard<br/>front-end] -->|REST /api/v1| BFF[Policy Overview BFF<br/>Spring Boot]
     BFF --> DB[(PostgreSQL<br/>Liquibase changelog)]
     BFF --> C[(Cache<br/>Caffeine)]
     BFF -->|policy.flagged-for-review.v1| K[[Kafka]]
     K -->|policy.status-changed.v1| BFF
+    BFF -->|unprocessable events| DLT[[policy.status-changed.v1.DLT]]
 ```
 
 ## Layers (dependencies point inward)
@@ -41,11 +42,30 @@ These rules are enforced by `LayeredArchitectureTest` (ArchUnit), so a violation
 
 ## Key decisions
 
-See `NOTES.md` (D1–D12). The rationale for the most-asked ones:
+See `NOTES.md` (D1–D26, A1–A13). The rationale for the most-asked ones:
 
 - **Separate JPA entity vs domain model:** costs one mapper, but keeps persistence out of the domain and lets domain tests run without Spring.
 - **Generated interfaces:** if the spec and code drift, the build breaks.
 - **DB-side aggregation for summary:** constant memory, fast at scale, and it can be cached.
+- **Two write paths, two locking styles (D16):** flagging is a batch of conditional `UPDATE … WHERE flagged_for_review = FALSE` statements whose update counts say exactly which IDs changed; the status-change consumer goes through the JPA entity, so `@Version` catches a concurrent write and the error handler retries it.
+- **Effectively-once consumer (A9):** `processed_event` is inserted first in the same transaction as the update; a racing duplicate fails on the primary key and is acknowledged as a duplicate outside the transaction.
+
+## Final state vs NOTES.md
+
+All of D1–D26 and A1–A13 are implemented as written. The points below refine or go beyond them. Each was decided during a phase and is recorded in the AI journal.
+
+| Area | NOTES.md says | As built | Why |
+|---|---|---|---|
+| Publisher (D26) | Phase 0 review row: "`@Async` bounded publisher" | An explicit `PublishBatchTask` per request on the bounded `kafkaPublisher` executor, handed over by an after-commit hook. D26 itself was updated in phase 9 | An `@Async` rejection handler only sees an opaque `Runnable`, so it couldn't log the IDs of lost events (D11) |
+| DLT name (D21) | `<topic>.DLT` | Same, but set **explicitly** on the `DeadLetterPublishingRecoverer` | Spring Kafka 3.x defaults to `<topic>-dlt`, which doesn't exist with auto-create off |
+| Kafka health (D20) | Visible under `/actuator/health` | A small custom `KafkaHealthIndicator` (AdminClient), not in readiness | Boot 3.5 has no Kafka health indicator |
+| "Today" | Not stated | `Clock.systemUTC()` (`ClockConfig`), injected into the services; the list's `expiringWithinDays` filter and the summary use the same date | The seed's `CURRENT_DATE` runs in a UTC container; one clock keeps the tile and its click-through list consistent, and tests can fix time |
+| API docs | Swagger UI serves the static spec | Swagger UI loads `/openapi/policies-api.yaml`. springdoc's code-derived `/v3/api-docs` stays enabled because springdoc turns Swagger UI off with it; nothing uses it | The YAML stays the single source of truth; a test asserts the UI points at it |
+| Error body | `ProblemDetail` with `correlationId` | Also an optional `errors[{field, message}]` on validation errors, from both `@Validated` parameters and body validation; `type` is `about:blank` | The front end can highlight the failing field |
+| Correlation ID | `X-Correlation-Id` + MDC | Unsafe incoming values (log injection) are replaced by a generated ID; the request log omits the query string because `q` can hold a policyholder name | CLAUDE.md PII rule |
+| Hikari pool | Not stated | Default size 10, set explicitly (`DB_POOL_MAX_SIZE`) | 50 sessions only hold a connection for a few ms (`open-in-view=false`) |
+| Test containers (D12) | One abstract base class | `AbstractIntegrationTest` holds the singleton PostgreSQL and Kafka containers. `AbstractMessagingIT` extends it to give the messaging ITs the only context whose consumer runs | Several cached contexts consuming in the same group sent events to the wrong context |
+| Logging | Logback JSON | JSON by default (logstash encoder, MDC fields); the `local` profile uses plain text for the IDE | Readable logs on a developer machine |
 
 ## Performance approach
 
