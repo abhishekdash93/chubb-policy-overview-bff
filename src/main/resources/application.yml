@@ -37,3 +37,11 @@ management:
     health:
       probes:
         enabled: true
+      # Component names and status only (e.g. db UP), never details such as connection info.
+      show-components: always
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          # The DB is required to serve requests; Kafka will NOT be added here (D20).
+          include: readinessState,db
