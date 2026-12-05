@@ -125,3 +125,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `application.yml` (Hikari, open-in-view), `.env.example`, `perf/policies-load.js`, `docs/PERFORMANCE.md`
+
+### [Phase 8] Caching
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/08-cache.md`
+- **What Claude proposed:** Summary-only Caffeine cache keyed by `expiringWithinDays`, TTL `app.cache.summary-ttl` (60 s) and max size 365 (the whole key space), `recordStats` for hit/miss metrics. Asked two design questions; dev chose `@Cacheable` on the service method (next to `@Transactional`; a decorator would need an extra interface and a `@Primary` bean) and an explicit after-commit hook: domain port `PolicySummaryCacheInvalidator`, adapter registers a `TransactionSynchronization` so a rollback never evicts (rejected: transaction-aware CacheManager hides it in a flag and delays puts; domain event + listener goes beyond the port). Flagging evicts only when something was newly flagged. Cache manager accepts only the declared cache, so a typo fails loudly. Ordered the cache advice outside the transaction advice and asserted that a hit opens no transaction; a mutation check showed the default registration order also works today, so the explicit order is a guarantee rather than a fix. Integration tests clear caches before each test because they change data with plain SQL. Documented the multi-instance limitation; added the "why not cache list pages" rationale to NOTES.md.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `pom.xml` (cache starter, Caffeine), `domain/port/PolicySummaryCacheInvalidator`, `infrastructure/cache/*`, `PolicySummaryService`, `PolicyFlaggingService`, `application.yml`, `.env.example`, `docker-compose.yml`, tests (`CaffeineSummaryCacheInvalidatorTest`, `SummaryCacheIT`, flagging service test, IT base class), `docs/ARCHITECTURE.md`, `docs/DEMO.md` (section 2), `NOTES.md`

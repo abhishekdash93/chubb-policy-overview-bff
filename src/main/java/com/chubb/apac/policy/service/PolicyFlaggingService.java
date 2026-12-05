@@ -3,6 +3,7 @@ package com.chubb.apac.policy.service;
 import com.chubb.apac.policy.domain.exception.DuplicatePolicyIdsException;
 import com.chubb.apac.policy.domain.model.FlagResult;
 import com.chubb.apac.policy.domain.port.PolicyRepository;
+import com.chubb.apac.policy.domain.port.PolicySummaryCacheInvalidator;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,16 +17,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Bulk "flag for review" (A2): idempotent and partial-success. Each requested ID ends up in exactly
- * one of flagged / already flagged / not found, in request order.
+ * one of flagged / already flagged / not found, in request order. When anything was newly flagged, the
+ * summary cache is evicted after commit ({@code flaggedCount} changed).
  */
 @Service
 public class PolicyFlaggingService {
 
     private final PolicyRepository policies;
+    private final PolicySummaryCacheInvalidator summaryCache;
     private final Clock clock;
 
-    public PolicyFlaggingService(PolicyRepository policies, Clock clock) {
+    public PolicyFlaggingService(PolicyRepository policies, PolicySummaryCacheInvalidator summaryCache, Clock clock) {
         this.policies = policies;
+        this.summaryCache = summaryCache;
         this.clock = clock;
     }
 
@@ -34,6 +38,9 @@ public class PolicyFlaggingService {
         rejectDuplicates(policyIds);
 
         Set<UUID> newlyFlagged = policies.flagIfNotFlagged(policyIds, Instant.now(clock));
+        if (!newlyFlagged.isEmpty()) {
+            summaryCache.evictSummaries(); // runs after commit; nothing to evict if nothing changed
+        }
 
         List<UUID> notNewlyFlagged = policyIds.stream().filter(id -> !newlyFlagged.contains(id)).toList();
         Set<UUID> existing = notNewlyFlagged.isEmpty() ? Set.of() : policies.findExistingIds(notNewlyFlagged);

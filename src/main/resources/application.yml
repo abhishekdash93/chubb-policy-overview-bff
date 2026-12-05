@@ -35,11 +35,19 @@ springdoc:
   swagger-ui:
     url: /openapi/policies-api.yaml
 
+app:
+  cache:
+    # Summary cache (D10). Writes evict it after commit; the TTL is the safety net for a missed eviction.
+    summary-ttl: ${SUMMARY_CACHE_TTL:60s}
+    # One entry per expiringWithinDays value (1-365), so 365 holds every possible key.
+    summary-max-size: ${SUMMARY_CACHE_MAX_SIZE:365}
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # caches and metrics are exposed for the cache demo (cache.gets{result=hit|miss}).
+        include: health,info,caches,metrics
   endpoint:
     health:
       probes:

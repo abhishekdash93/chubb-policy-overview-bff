@@ -50,12 +50,28 @@ See `NOTES.md` (D1–D12). The rationale for the most-asked ones:
 ## Performance approach
 
 - Indexes on every filter column, plus a unique policy number.
-- Page size capped at 100, `open-in-view=false`, and Hikari pool sized for 50 concurrent sessions.
+- Page size capped at 100, `open-in-view=false`; 50 concurrent sessions share a Hikari pool of 10 connections.
 - Results: see `docs/PERFORMANCE.md`.
 
 ## Caching
 
-- _What is cached, key, TTL, eviction triggers, multi-instance limitation._
+| Item | Value |
+|---|---|
+| What | `GET /api/v1/policies/summary` only: the `PolicySummary` returned by `PolicySummaryService.getSummary` (`@Cacheable`). List pages and single policies are **not** cached (NOTES.md, D10) |
+| Cache | `policySummary`, Spring Cache on Caffeine, in-process (`infrastructure/cache/CacheConfig`) |
+| Key | `expiringWithinDays` (1–365). The summary is global (A10), so nothing else varies |
+| TTL | `app.cache.summary-ttl`, default **60 s** (`SUMMARY_CACHE_TTL`), expire-after-write |
+| Size | `app.cache.summary-max-size`, default **365** (`SUMMARY_CACHE_MAX_SIZE`): one entry per possible key |
+| Eviction | Whole cache cleared **after commit** of a write that changed data: a flag with at least one newly flagged policy; a consumed status change (phase 9). Both go through the domain port `PolicySummaryCacheInvalidator`; the adapter registers an after-commit hook, so a rollback never evicts |
+| Safety net | TTL. It bounds staleness for changes that bypass the app (manual SQL) and the small race where a read that started before the commit re-caches old figures just after the eviction |
+| Observability | INFO log `summary cache MISS – computing` (the method body only runs on a miss); `/actuator/caches`; `/actuator/metrics/cache.gets?tag=result:hit` (and `miss`), from Caffeine `recordStats` |
+| Staleness signal | `generatedAt` in the response is when the figures were computed, so clients can see their age |
+
+**Why the annotation is on the service, not a decorator:** `@Cacheable` sits next to `@Transactional` on `PolicySummaryService`; both are cross-cutting Spring annotations, and the domain stays annotation-free. A decorator would need an extra interface and a `@Primary` bean only to hold one annotation. The cache advice is ordered just outside the transaction advice, so a hit opens no transaction and takes no pooled connection (asserted in `SummaryCacheIT`).
+
+**Why evict rather than update:** recomputing the summary is four indexed aggregate queries; patching cached figures from each write would duplicate the aggregation rules in a second place and drift.
+
+**Multi-instance limitation:** the cache is local to each JVM. With several instances behind a load balancer, a flag on instance A evicts only A's cache; B keeps serving its old summary until its TTL expires (up to 60 s). Fine for one instance (the scope here). The next step is a shared cache (Redis) or broadcasting evictions (e.g. over Kafka) to every instance.
 
 ## Messaging (Kafka)
 

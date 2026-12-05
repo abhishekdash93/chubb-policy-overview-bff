@@ -32,10 +32,13 @@ docker compose --profile tools up --build
 
 | Step | Command | Expected |
 |---|---|---|
-| Summary, 1st call | _TODO: curl /summary_ | Log line `summary cache MISS – computing` |
-| Summary, 2nd call | same | **No** MISS log; faster |
+| Summary, 1st call | `curl localhost:8080/api/v1/policies/summary` | Log line `summary cache MISS – computing (expiringWithinDays=30)` |
+| Summary, 2nd call | same | **No** MISS log; same `generatedAt`; faster (≈ 230 ms → 20 ms on the 100k-row perf data) |
+| Watch the log | `docker compose logs app \| grep "summary cache"` (PowerShell: `docker compose logs app \| Select-String "summary cache"`) | One MISS per computed summary, `summary cache evicted` after a flag |
 | Inspect the cache | `curl localhost:8080/actuator/caches` | `policySummary` listed |
-| Hit metric | `curl "localhost:8080/actuator/metrics/cache.gets?tag=result:hit"` | count ≥ 1 |
+| Hit / miss metrics | `curl "localhost:8080/actuator/metrics/cache.gets?tag=cache:policySummary&tag=result:hit"` (and `result:miss`) | hit count ≥ 1 |
+
+In PowerShell use `curl.exe` (plain `curl` is an alias for `Invoke-WebRequest`). The TTL is 60 s (`SUMMARY_CACHE_TTL`): wait longer than that between calls and you will see a MISS without any write.
 
 ## 3. Flag → event → cache eviction
 
@@ -43,7 +46,7 @@ docker compose --profile tools up --build
 |---|---|---|
 | Flag 3 IDs (1 new, 1 already flagged, 1 unknown) | _TODO: curl -X PATCH /flag_ | One ID in each of `flaggedIds`, `alreadyFlaggedIds`, `notFoundIds` |
 | See the events | Kafka UI → topic `policy.flagged-for-review.v1`, or _TODO: console-consumer command_ | **Exactly 1** event (only the newly flagged policy), keyed by policyId |
-| Summary again | curl /summary | MISS log again (the cache was evicted) |
+| Summary again | `curl localhost:8080/api/v1/policies/summary` | Log `summary cache evicted`, then a MISS; `flaggedCount` is 1 higher and `generatedAt` is new |
 
 ## 4. Status-change consumer (idempotency)
 

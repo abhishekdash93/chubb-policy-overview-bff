@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.chubb.apac.policy.domain.exception.DuplicatePolicyIdsException;
 import com.chubb.apac.policy.domain.model.FlagResult;
 import com.chubb.apac.policy.domain.port.PolicyRepository;
+import com.chubb.apac.policy.domain.port.PolicySummaryCacheInvalidator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,11 +37,14 @@ class PolicyFlaggingServiceTest {
     @Mock
     private PolicyRepository policies;
 
+    @Mock
+    private PolicySummaryCacheInvalidator summaryCache;
+
     private PolicyFlaggingService service;
 
     @BeforeEach
     void setUp() {
-        service = new PolicyFlaggingService(policies, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new PolicyFlaggingService(policies, summaryCache, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -87,6 +91,28 @@ class PolicyFlaggingServiceTest {
         assertThatThrownBy(() -> service.flag(request))
                 .isInstanceOfSatisfying(DuplicatePolicyIdsException.class,
                         e -> assertThat(e.getDuplicates()).containsExactlyInAnyOrder(NEW_1, ALREADY));
-        verifyNoInteractions(policies);
+        verifyNoInteractions(policies, summaryCache);
+    }
+
+    @Test
+    void should_evictSummaryCache_when_anyPolicyWasNewlyFlagged() {
+        List<UUID> request = List.of(NEW_1, ALREADY);
+        when(policies.flagIfNotFlagged(request, NOW)).thenReturn(Set.of(NEW_1));
+        when(policies.findExistingIds(List.of(ALREADY))).thenReturn(Set.of(ALREADY));
+
+        service.flag(request);
+
+        verify(summaryCache).evictSummaries();
+    }
+
+    @Test
+    void should_keepSummaryCache_when_nothingWasNewlyFlagged() {
+        List<UUID> request = List.of(ALREADY, UNKNOWN);
+        when(policies.flagIfNotFlagged(request, NOW)).thenReturn(Set.of());
+        when(policies.findExistingIds(request)).thenReturn(Set.of(ALREADY));
+
+        service.flag(request);
+
+        verifyNoInteractions(summaryCache);
     }
 }
