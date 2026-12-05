@@ -1,0 +1,33 @@
+meta {
+  name: 1 Summary - first call
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary?expiringWithinDays=90
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 90
+}
+
+script:post-response {
+  bru.setVar("summaryGeneratedAt", res.getBody().generatedAt);
+  bru.setVar("summaryFlaggedCount", res.getBody().flaggedCount);
+  bru.setVar("summaryFirstMs", res.getResponseTime());
+}
+
+tests {
+  test("200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Uses its own key (`expiringWithinDays=90`) so the first call is a cache **MISS** unless you ran
+  this folder in the last 60 s. Watch the app log:
+  `docker compose logs -f app | Select-String "summary cache"` → `summary cache MISS – computing (expiringWithinDays=90)`.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Free-text search - no match (empty page, not 404)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?q=zzzz
+  body: none
+  auth: none
+}
+
+params:query {
+  q: zzzz
+}
+
+tests {
+  test("200 with an empty page", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.content).to.have.lengthOf(0);
+    expect(b.totalElements).to.equal(0);
+    expect(b.totalPages).to.equal(0);
+  });
+}

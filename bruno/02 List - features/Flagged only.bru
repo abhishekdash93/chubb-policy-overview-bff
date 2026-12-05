@@ -1,0 +1,28 @@
+meta {
+  name: Flagged for review only (click-through)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?flagged=true&size=100
+  body: none
+  auth: none
+}
+
+params:query {
+  flagged: true
+  size: 100
+}
+
+tests {
+  test("every row is flagged (12 in a fresh seed, more after folder 06)", function() {
+    const b = res.getBody();
+    expect(b.totalElements).to.be.at.least(12);
+    b.content.forEach(p => expect(p.flaggedForReview).to.equal(true));
+  });
+}
+
+docs {
+  Click-through from the summary's `flaggedCount` tile (D22).
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Free-text search - policy number prefix
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?q=pol-0104
+  body: none
+  auth: none
+}
+
+params:query {
+  q: pol-0104
+}
+
+tests {
+  test("case-insensitive: finds POL-010473", function() {
+    const b = res.getBody();
+    expect(b.totalElements).to.equal(1);
+    expect(b.content[0].policyNumber).to.equal("POL-010473");
+  });
+}

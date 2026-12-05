@@ -1,0 +1,35 @@
+meta {
+  name: Default page (size 20, newest first)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 with paging metadata", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.page).to.equal(0);
+    expect(b.size).to.equal(20);
+    expect(b.content).to.have.lengthOf(20);
+    expect(b.totalElements).to.equal(240);
+    expect(b.totalPages).to.equal(12);
+  });
+  test("default sort is effectiveDate,desc (D9)", function() {
+    const d = res.getBody().content.map(p => p.effectiveDate);
+    expect(d).to.deep.equal([...d].sort().reverse());
+  });
+  test("a correlation ID is generated when none is sent", function() {
+    expect(res.getHeader("x-correlation-id")).to.match(/^[0-9a-f-]{36}$/);
+  });
+}
+
+docs {
+  No parameters: page 0, size 20 (max 100), sorted by `effectiveDate,desc` with `id` as a tie-breaker.
+  240 seed policies.
+}

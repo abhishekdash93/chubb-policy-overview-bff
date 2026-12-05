@@ -1,0 +1,40 @@
+meta {
+  name: expiringWithinDays out of range (0)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?expiringWithinDays=0
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 0
+}
+
+headers {
+  X-Correlation-Id: demo-03-12
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.equal("Request validation failed.");
+    expect(p.errors[0].field).to.equal("expiringWithinDays");
+    expect(p.errors[0].message).to.contain("must be greater than or equal to 1");
+  });
+}
+
+docs {
+  A1: 1-365 days.
+}

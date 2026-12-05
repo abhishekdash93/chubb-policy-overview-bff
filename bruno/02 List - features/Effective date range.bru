@@ -1,0 +1,43 @@
+meta {
+  name: Effective date range (inclusive, last 90 days)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?effectiveDateFrom={{fromDate}}&effectiveDateTo={{toDate}}&sort=effectiveDate,asc&size=100
+  body: none
+  auth: none
+}
+
+params:query {
+  effectiveDateFrom: {{fromDate}}
+  effectiveDateTo: {{toDate}}
+  sort: effectiveDate,asc
+  size: 100
+}
+
+script:pre-request {
+  // Seed dates are relative to the day the DB was created (D24), so the range is relative too.
+  const day = n => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  bru.setVar("fromDate", day(-90));
+  bru.setVar("toDate", day(0));
+}
+
+tests {
+  test("200 with at least one match", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().totalElements).to.be.greaterThan(0);
+  });
+  test("every effectiveDate is within the range, ascending", function() {
+    const from = bru.getVar("fromDate"), to = bru.getVar("toDate");
+    const d = res.getBody().content.map(p => p.effectiveDate);
+    d.forEach(x => { expect(x >= from && x <= to).to.equal(true); });
+    expect(d).to.deep.equal([...d].sort());
+  });
+}
+
+docs {
+  `effectiveDateFrom` / `effectiveDateTo` are inclusive (A8). The pre-request script computes
+  "today - 90 days" to "today".
+}

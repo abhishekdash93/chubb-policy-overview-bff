@@ -1,0 +1,28 @@
+meta {
+  name: 7 Summary - recomputed after the flag
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary?expiringWithinDays=90
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 90
+}
+
+tests {
+  test("new generatedAt: the cache was evicted and the summary recomputed", function() {
+    expect(res.getBody().generatedAt).to.not.equal(bru.getVar("summaryGeneratedAt"));
+  });
+  test("flaggedCount went up by exactly one", function() {
+    expect(res.getBody().flaggedCount).to.equal(Number(bru.getVar("summaryFlaggedCount")) + 1);
+  });
+}
+
+docs {
+  Log: a new `summary cache MISS – computing (expiringWithinDays=90)`.
+}

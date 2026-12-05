@@ -1,0 +1,32 @@
+meta {
+  name: 5 Find a policy that is not flagged yet
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?flagged=false&size=1&sort=premiumAmount,desc
+  body: none
+  auth: none
+}
+
+params:query {
+  flagged: false
+  size: 1
+  sort: premiumAmount,desc
+}
+
+script:post-response {
+  bru.setVar("cacheDemoPolicyId", res.getBody().content[0].id);
+}
+
+tests {
+  test("found one", function() {
+    expect(res.getBody().content).to.have.lengthOf(1);
+    expect(res.getBody().content[0].flaggedForReview).to.equal(false);
+  });
+}
+
+docs {
+  Picks a different policy on every run, so the eviction demo can be repeated without a reset.
+}

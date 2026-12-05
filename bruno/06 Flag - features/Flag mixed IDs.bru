@@ -1,0 +1,55 @@
+meta {
+  name: Flag 3 IDs (new, already flagged, unknown)
+  type: http
+  seq: 1
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/policies/flag
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: demo-flag-1
+}
+
+body:json {
+  {
+    "policyIds": [
+      "{{newPolicyId}}",
+      "{{alreadyFlaggedId}}",
+      "{{unknownPolicyId}}"
+    ],
+    "reason": "Premium unusually high"
+  }
+}
+
+tests {
+  test("200: partial success is not an error (A2, A3)", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("the new policy is flagged (on a re-run it is reported as already flagged)", function() {
+    const b = res.getBody();
+    const id = bru.getEnvVar("newPolicyId");
+    expect(b.flaggedIds.concat(b.alreadyFlaggedIds)).to.include(id);
+  });
+  test("the already-flagged policy causes no change", function() {
+    expect(res.getBody().alreadyFlaggedIds).to.include(bru.getEnvVar("alreadyFlaggedId"));
+  });
+  test("the unknown ID is reported, not a 404", function() {
+    expect(res.getBody().notFoundIds).to.deep.equal([bru.getEnvVar("unknownPolicyId")]);
+  });
+}
+
+docs {
+  Expected on a fresh start:
+
+  ```json
+  {"flaggedIds":["1ecddcbe-…"],"alreadyFlaggedIds":["74607ac0-…"],"notFoundIds":["00000000-…"]}
+  ```
+
+  Exactly **one** event is published to `policy.flagged-for-review.v1` (only for newly flagged
+  policies), after the commit, with `correlationId: demo-flag-1`. Show it in Kafka UI
+  (http://localhost:8081 → Topics → policy.flagged-for-review.v1 → Messages).
+}

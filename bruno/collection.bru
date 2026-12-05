@@ -1,0 +1,13 @@
+docs {
+  # Policy Overview BFF: demo collection
+
+  Start the stack first: `docker compose down -v` then `docker compose --profile tools up --build -d`,
+  and select the **local** environment (top right).
+
+  Run the folders in order (or "Run" the whole collection). Every request has tests, so the runner
+  shows green/red per feature. Folder 06 changes data (it flags policies): exact numbers in the docs
+  assume a fresh `docker compose down -v`.
+
+  Kafka status-change events can't be sent over HTTP: use Kafka UI (http://localhost:8081, Topics →
+  `policy.status-changed.v1` → Produce Message) or the commands in `docs/DEMO.md` section 4.
+}

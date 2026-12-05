@@ -1,0 +1,19 @@
+meta {
+  name: Verify - the policy is now flagged
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/{{newPolicyId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("flaggedForReview is true and updatedAt moved", function() {
+    const p = res.getBody();
+    expect(p.flaggedForReview).to.equal(true);
+    expect(p.updatedAt > p.createdAt).to.equal(true);
+  });
+}

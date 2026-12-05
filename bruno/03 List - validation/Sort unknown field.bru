@@ -1,0 +1,38 @@
+meta {
+  name: sort on a non-whitelisted field
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?sort=underwriter,asc
+  body: none
+  auth: none
+}
+
+params:query {
+  sort: underwriter,asc
+}
+
+headers {
+  X-Correlation-Id: demo-03-6
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.contain("Unknown sort field 'underwriter'. Allowed: policyNumber, policyholderName, premiumAmount, effectiveDate, expiryDate, status.");
+  });
+}
+
+docs {
+  Sort fields are whitelisted, so clients can't sort on arbitrary columns.
+}

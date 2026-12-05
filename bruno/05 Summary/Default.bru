@@ -1,0 +1,40 @@
+meta {
+  name: Summary (default 30-day window)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 with every section", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include.keys("countsByStatus", "premiumByLineOfBusiness", "expiringSoon", "flaggedCount", "generatedAt");
+  });
+  test("every status is present and the counts add up to 240", function() {
+    const c = res.getBody().countsByStatus;
+    expect(c.map(s => s.status).sort()).to.deep.equal(["ACTIVE", "CANCELLED", "EXPIRED", "PENDING"]);
+    expect(c.reduce((t, s) => t + s.count, 0)).to.equal(240);
+  });
+  test("premium totals are per line of business AND currency (no FX, A4)", function() {
+    const p = res.getBody().premiumByLineOfBusiness;
+    expect(p).to.have.lengthOf(24);
+    const keys = p.map(x => x.lineOfBusiness + "/" + x.currency);
+    expect(new Set(keys).size).to.equal(24);
+  });
+  test("expiring soon: 22 within 30 days (same as the list click-through)", function() {
+    expect(res.getBody().expiringSoon).to.deep.equal({ withinDays: 30, count: 22 });
+  });
+  test("flaggedCount is present (12 in a fresh seed, D19)", function() {
+    expect(res.getBody().flaggedCount).to.be.at.least(12);
+  });
+}
+
+docs {
+  Global headline figures (A10), aggregated in SQL (D6) and cached (D10). `generatedAt` says when
+  the figures were computed, so a cached response is recognisable.
+}

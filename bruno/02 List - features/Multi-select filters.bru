@@ -1,0 +1,39 @@
+meta {
+  name: Multi-select filters (OR within, AND across)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?status=ACTIVE&status=PENDING&lineOfBusiness=MARINE&lineOfBusiness=CASUALTY&region=JAPAN&region=AUSTRALIA&size=50
+  body: none
+  auth: none
+}
+
+params:query {
+  status: ACTIVE
+  status: PENDING
+  lineOfBusiness: MARINE
+  lineOfBusiness: CASUALTY
+  region: JAPAN
+  region: AUSTRALIA
+  size: 50
+}
+
+tests {
+  test("15 matches", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().totalElements).to.equal(15);
+  });
+  test("each row is (ACTIVE|PENDING) and (MARINE|CASUALTY) and (JAPAN|AUSTRALIA)", function() {
+    res.getBody().content.forEach(p => {
+      expect(["ACTIVE", "PENDING"]).to.include(p.status);
+      expect(["MARINE", "CASUALTY"]).to.include(p.lineOfBusiness);
+      expect(["JAPAN", "AUSTRALIA"]).to.include(p.region);
+    });
+  });
+}
+
+docs {
+  Dashboard filters are multi-select (D18): repeat a parameter for OR; different parameters are ANDed.
+}

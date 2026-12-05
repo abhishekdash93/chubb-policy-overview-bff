@@ -1,0 +1,39 @@
+meta {
+  name: Malformed JSON
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/policies/flag
+  body: text
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: demo-07-8
+  Content-Type: application/json
+}
+
+body:text {
+  {"policyIds":[
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.contain("Request body is missing or is not valid JSON for this operation.");
+  });
+}
+
+docs {
+  Sent as raw text with a JSON content type, so the broken body reaches the server unchanged.
+}

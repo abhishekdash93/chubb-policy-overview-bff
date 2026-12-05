@@ -1,0 +1,24 @@
+meta {
+  name: Free-text search - underwriter (q=priya)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?q=priya&size=50
+  body: none
+  auth: none
+}
+
+params:query {
+  q: priya
+  size: 50
+}
+
+tests {
+  test("19 policies underwritten by Priya Nair", function() {
+    const b = res.getBody();
+    expect(b.totalElements).to.equal(19);
+    b.content.forEach(p => expect(p.underwriter).to.equal("Priya Nair"));
+  });
+}

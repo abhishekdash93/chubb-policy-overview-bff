@@ -1,0 +1,26 @@
+meta {
+  name: Summary with a 60-day window
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary?expiringWithinDays=60
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 60
+}
+
+tests {
+  test("a wider window counts more policies (31 within 60 days)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().expiringSoon).to.deep.equal({ withinDays: 60, count: 31 });
+  });
+}
+
+docs {
+  `expiringWithinDays` is the cache key: each window is cached separately.
+}

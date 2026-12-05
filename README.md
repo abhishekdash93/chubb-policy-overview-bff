@@ -142,6 +142,8 @@ Target from the brief: **p95 < 300 ms for list and detail at 50 concurrent sessi
 
 [docs/DEMO.md](docs/DEMO.md) is a step-by-step script of about 8 minutes, with exact commands and real output. It covers core endpoints and errors, cache hit/miss and metrics, flag → one event → cache eviction, idempotent status-change consumption and dead-lettering.
 
+[`bruno/`](bruno/) is a [Bruno](https://www.usebruno.com/) collection with 60 requests, each with tests: features and validation errors for every endpoint, health probes, and a cache hit → flag → eviction sequence. Open the folder in Bruno, select the `local` environment, and run the folders in order on a fresh `docker compose down -v` start. Kafka status-change events aren't HTTP calls, so they stay in DEMO.md section 4.
+
 ## Trade-offs
 
 The full list, with the alternatives rejected, is in [NOTES.md](NOTES.md) (D1–D26, A1–A13, "Deliberately not built"). The main ones:

@@ -1,0 +1,35 @@
+meta {
+  name: Expiring within 30 days (click-through)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?expiringWithinDays=30&sort=expiryDate,asc&size=100
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 30
+  sort: expiryDate,asc
+  size: 100
+}
+
+tests {
+  test("22 ACTIVE policies expiring in the next 30 days (matches the summary tile)", function() {
+    const b = res.getBody();
+    expect(b.totalElements).to.equal(22);
+    const today = new Date().toISOString().slice(0, 10);
+    const limit = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    b.content.forEach(p => {
+      expect(p.status).to.equal("ACTIVE");
+      expect(p.expiryDate >= today && p.expiryDate <= limit).to.equal(true);
+    });
+  });
+}
+
+docs {
+  Same definition as the summary's "expiring soon" (A1): ACTIVE and expiring between today and
+  today + N days. Click-through from the tile (D22).
+}

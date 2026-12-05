@@ -1,0 +1,27 @@
+meta {
+  name: Flag without a reason (reason is optional)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/policies/flag
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "policyIds": ["{{unknownPolicyId}}"]
+  }
+}
+
+tests {
+  test("an all-unknown request is still a 200 (A3)", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.flaggedIds).to.have.lengthOf(0);
+    expect(b.alreadyFlaggedIds).to.have.lengthOf(0);
+    expect(b.notFoundIds).to.deep.equal([bru.getEnvVar("unknownPolicyId")]);
+  });
+}

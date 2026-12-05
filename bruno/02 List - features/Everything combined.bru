@@ -1,0 +1,32 @@
+meta {
+  name: Everything combined
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?status=ACTIVE&region=HONG_KONG&q=ltd&sort=expiryDate,asc&size=5
+  body: none
+  auth: none
+}
+
+params:query {
+  status: ACTIVE
+  region: HONG_KONG
+  q: ltd
+  sort: expiryDate,asc
+  size: 5
+}
+
+tests {
+  test("18 ACTIVE Hong Kong 'Ltd' policies, soonest expiry first", function() {
+    const b = res.getBody();
+    expect(b.totalElements).to.equal(18);
+    b.content.forEach(p => {
+      expect(p.status).to.equal("ACTIVE");
+      expect(p.region).to.equal("HONG_KONG");
+    });
+    const e = b.content.map(p => p.expiryDate);
+    expect(e).to.deep.equal([...e].sort());
+  });
+}

@@ -1,0 +1,41 @@
+meta {
+  name: Repeat the same request (idempotent)
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/policies/flag
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: demo-flag-2
+}
+
+body:json {
+  {
+    "policyIds": [
+      "{{newPolicyId}}",
+      "{{alreadyFlaggedId}}",
+      "{{unknownPolicyId}}"
+    ],
+    "reason": "Premium unusually high"
+  }
+}
+
+tests {
+  test("nothing is newly flagged the second time", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.flaggedIds).to.have.lengthOf(0);
+    expect(b.alreadyFlaggedIds).to.have.members([bru.getEnvVar("newPolicyId"), bru.getEnvVar("alreadyFlaggedId")]);
+    expect(b.notFoundIds).to.deep.equal([bru.getEnvVar("unknownPolicyId")]);
+  });
+}
+
+docs {
+  Repeating a request is safe: no change, **no new event** (Kafka UI still shows one message) and no
+  cache eviction.
+}
