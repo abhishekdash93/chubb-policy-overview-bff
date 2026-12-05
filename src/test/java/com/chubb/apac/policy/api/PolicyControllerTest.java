@@ -342,6 +342,20 @@ class PolicyControllerTest {
         void should_returnProblemWithCorrelationId_when_methodNotAllowed() throws Exception {
             expectProblem(mvc.perform(patch(POLICIES + "/" + ID)), 405);
         }
+
+        @Test
+        void should_return415Problem_when_flagBodyIsNotJson() throws Exception {
+            expectProblem(mvc.perform(patch(POLICIES + "/flag").contentType(MediaType.TEXT_PLAIN).content("x")), 415);
+            verifyNoInteractions(flaggingService);
+        }
+
+        @Test
+        void should_return400WithTypeHint_when_numberOrBooleanMalformed() throws Exception {
+            expectProblem(mvc.perform(get(POLICIES).param("page", "abc")), 400)
+                    .andExpect(jsonPath("$.detail").value("Parameter 'page' must be a number."));
+            expectProblem(mvc.perform(get(POLICIES).param("flagged", "maybe")), 400)
+                    .andExpect(jsonPath("$.detail").value("Parameter 'flagged' must be true or false."));
+        }
     }
 
     // ---- helpers ---------------------------------------------------------------------------

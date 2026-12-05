@@ -109,3 +109,11 @@
 - **Verdict:** TODO(dev)
 - **Why:** TODO(dev)
 - **Outcome / files touched:** `api/PolicyController.java`, `api/GlobalExceptionHandler.java`, `api/InvalidRequestException.java`, `api/mapper/*`, `infrastructure/config/CorrelationIdFilter.java`, `RequestLoggingFilter.java`, `logback-spring.xml`, `application.yml` (health groups), `PolicyControllerTest` (@WebMvcTest), mapper/parser/filter tests, readiness IT
+
+### [Phase 6] Test suite
+> Draft by Claude: fill in Verdict and Why in your own words.
+- **Prompt:** `prompts/06-tests.md`
+- **What Claude proposed:** Reviewed existing tests first and listed gaps (no end-to-end HTTP IT, no ArchUnit, LIKE escaping and adapter edge branches only tested indirectly, PageQuery invariants untested). Dev chose: flag tests insert and delete their own policies (A1) so the shared seed is never mutated by server-side commits; PolicyApiIT keeps one HTTP case per filter while PolicyPersistenceAdapterIT keeps the edge cases (B1); a Mockito unit test for the SUCCESS_NO_INFO branch (C). All expected values in PolicyApiIT come from direct SQL, not hard-coded seed numbers. ArchUnit caught a real api ↔ api.mapper cycle (mappers threw an exception living in api); fixed by moving InvalidRequestException into api.mapper rather than loosening the rule to top-level slices. One test bug found and fixed: TestRestTemplate re-encoded `%20`.
+- **Verdict:** TODO(dev)
+- **Why:** TODO(dev)
+- **Outcome / files touched:** `api/PolicyApiIT.java`, `LayeredArchitectureTest.java`, `infrastructure/persistence/PolicySpecificationsTest.java`, `PolicyPersistenceAdapterTest.java`, `domain/model/PageQueryTest.java`, 2 new cases in `PolicyControllerTest`; `InvalidRequestException` moved `api` → `api.mapper` (imports updated)
