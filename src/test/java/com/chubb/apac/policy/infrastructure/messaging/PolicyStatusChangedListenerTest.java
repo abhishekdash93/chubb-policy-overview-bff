@@ -42,6 +42,27 @@ class PolicyStatusChangedListenerTest {
     }
 
     @Test
+    void should_logReceiptAndOutcome_when_statusApplied(CapturedOutput output) {
+        when(service.apply(EVENT, POLICY, PolicyStatus.CANCELLED)).thenReturn(StatusChangeOutcome.APPLIED);
+
+        listener.onStatusChanged(record(valid()));
+
+        assertThat(output.getOut())
+                .contains("status change event received eventId=" + EVENT + " policyId=" + POLICY
+                        + " newStatus=CANCELLED partition=0 offset=0 occurredAt=2026-12-05T10:00:00Z")
+                .contains("status change applied eventId=" + EVENT + " policyId=" + POLICY + " newStatus=CANCELLED durationMs=");
+    }
+
+    @Test
+    void should_logNoOp_when_statusUnchanged(CapturedOutput output) {
+        when(service.apply(EVENT, POLICY, PolicyStatus.CANCELLED)).thenReturn(StatusChangeOutcome.NO_OP);
+
+        listener.onStatusChanged(record(valid()));
+
+        assertThat(output.getOut()).contains("status unchanged, event recorded eventId=" + EVENT);
+    }
+
+    @Test
     void should_logDuplicate_when_eventAlreadyProcessed(CapturedOutput output) {
         when(service.apply(EVENT, POLICY, PolicyStatus.CANCELLED)).thenReturn(StatusChangeOutcome.DUPLICATE);
 

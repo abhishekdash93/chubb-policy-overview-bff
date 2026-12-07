@@ -160,7 +160,7 @@ public class MessagingConfig {
         // Explicit destination: Spring Kafka 3.x defaults to "<topic>-dlt", which would not exist (broker
         // auto-create is off). Same partition number, so the DLT has the same partition count (D21).
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
-                (record, exception) -> new TopicPartition(record.topic() + DLT_SUFFIX, record.partition()));
+                (record, exception) -> new TopicPartition(deadLetterTopic(record.topic()), record.partition()));
         recoverer.setHeadersFunction((record, exception) -> {
             RecordHeaders headers = new RecordHeaders();
             headers.add(DLT_REASON_HEADER, reason(exception).getBytes(StandardCharsets.UTF_8));
@@ -176,7 +176,13 @@ public class MessagingConfig {
                 InvalidStatusTransitionException.class,
                 PolicyNotFoundException.class,
                 InvalidEventException.class); // DeserializationException is not retryable by default
+        // Spring Kafka logs neither retries nor a successful dead-letter at INFO or above.
+        handler.setRetryListeners(new ConsumerFailureLogger());
         return handler;
+    }
+
+    static String deadLetterTopic(String topic) {
+        return topic + DLT_SUFFIX;
     }
 
     /** The root cause, without the listener wrapper, e.g. "Policy … cannot move from CANCELLED to ACTIVE." */

@@ -84,7 +84,7 @@ class StatusChangeConsumerIT extends AbstractMessagingIT {
     }
 
     @Test
-    void should_deadLetterWithoutApplying_when_transitionNotAllowed() {
+    void should_deadLetterWithoutApplying_when_transitionNotAllowed(CapturedOutput output) {
         UUID policy = insert("POL-996004", "CANCELLED");
         UUID eventId = UUID.randomUUID();
 
@@ -98,6 +98,9 @@ class StatusChangeConsumerIT extends AbstractMessagingIT {
             assertThat(header(dead, "kafka_dlt-original-topic")).isEqualTo(KafkaTopics.POLICY_STATUS_CHANGED);
             assertThat(dead.value()).contains(eventId.toString());
         }
+        await().atMost(TIMEOUT).until(() -> output.getOut().lines().anyMatch(line ->
+                line.contains("event dead-lettered topic=" + KafkaTopics.POLICY_STATUS_CHANGED)
+                        && line.contains("key=" + policy) && line.contains("\"level\":\"WARN\"")));
         assertThat(statusOf(policy)).isEqualTo("CANCELLED");
         assertThat(processedCount(eventId)).as("rolled back with the failed attempt").isZero();
     }

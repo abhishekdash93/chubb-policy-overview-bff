@@ -86,7 +86,12 @@ Validation: `eventId`, `payload.policyId` and `payload.newStatus` are required; 
 - **Concurrency:** the consumer updates through the entity's `@Version`; the flag path uses batched per-ID conditional UPDATEs (NOTES D16).
 - **Retry/backoff:** `DefaultErrorHandler` with exponential backoff: 3 retries after 500 ms, 1 s and 2 s (`app.messaging.retry.*`), then the DLT. Not retried: invalid transition, unknown policy, invalid envelope and deserialisation errors. A racing duplicate is caught by the listener and acknowledged, so it never reaches the error handler.
 - **DLT records:** same key and partition number as the original. A malformed message keeps its original bytes; otherwise the value is the event JSON. Headers: `dlt-reason` (ours: the root cause, e.g. `InvalidStatusTransitionException: Policy … cannot move from CANCELLED to ACTIVE.` or `malformed payload: SerializationException`) plus Spring's `kafka_dlt-original-topic`, `-original-partition`, `-original-offset`, `-original-consumer-group`, `-exception-fqcn`, `-exception-cause-fqcn`, `-exception-message` and `-exception-stacktrace`.
-- **Logs:** `status change applied eventId=… policyId=… newStatus=…`, `status unchanged, event recorded …`, `duplicate event skipped eventId=…`.
+- **Logs** (with the event's `correlationId` in MDC; never the payload):
+  - INFO `status change event received eventId=… policyId=… newStatus=… partition=… offset=… occurredAt=…`, then one outcome: `status change applied …`, `status unchanged, event recorded …` or `duplicate event skipped …`, each with `durationMs`.
+  - WARN `event processing failed topic=… partition=… offset=… key=… attempt=N reason=…` for every failed attempt (a non-retryable failure has exactly one).
+  - WARN `event dead-lettered topic=… partition=… offset=… key=… dlt=….DLT reason=…`, the same text as the `dlt-reason` header.
+  - ERROR `dead-letter publish failed, record will be redelivered …` if the DLT send itself fails.
+  - A malformed message never reaches the listener, so it has no "received" line, only the two WARNs.
 - **Side effects:** a consumed status change evicts the summary cache (see `docs/ARCHITECTURE.md` → Caching).
 
 ## Schema evolution

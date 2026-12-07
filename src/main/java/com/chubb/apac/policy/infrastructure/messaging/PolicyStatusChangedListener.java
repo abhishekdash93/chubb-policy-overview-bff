@@ -33,29 +33,39 @@ class PolicyStatusChangedListener {
 
     @KafkaListener(topics = KafkaTopics.POLICY_STATUS_CHANGED)
     void onStatusChanged(ConsumerRecord<String, EventEnvelope<PolicyStatusChangedPayload>> record) {
+        // An invalid envelope throws before anything is logged here; ConsumerFailureLogger reports it.
         EventEnvelope<PolicyStatusChangedPayload> event = validate(record.value());
         if (event.correlationId() != null) {
             MDC.put(PublishBatchTask.MDC_KEY, event.correlationId());
         }
+        long started = System.nanoTime();
         try {
+            log.info("status change event received eventId={} policyId={} newStatus={} partition={} offset={} occurredAt={}",
+                    event.eventId(), event.payload().policyId(), event.payload().newStatus(),
+                    record.partition(), record.offset(), event.occurredAt());
             StatusChangeOutcome outcome = service.apply(
                     event.eventId(), event.payload().policyId(), event.payload().newStatus());
             switch (outcome) {
-                case DUPLICATE -> logDuplicate(event);
-                case NO_OP -> log.info("status unchanged, event recorded eventId={} policyId={} status={}",
-                        event.eventId(), event.payload().policyId(), event.payload().newStatus());
-                case APPLIED -> log.info("status change applied eventId={} policyId={} newStatus={}",
-                        event.eventId(), event.payload().policyId(), event.payload().newStatus());
+                case DUPLICATE -> logDuplicate(event, started);
+                case NO_OP -> log.info("status unchanged, event recorded eventId={} policyId={} status={} durationMs={}",
+                        event.eventId(), event.payload().policyId(), event.payload().newStatus(), elapsedMs(started));
+                case APPLIED -> log.info("status change applied eventId={} policyId={} newStatus={} durationMs={}",
+                        event.eventId(), event.payload().policyId(), event.payload().newStatus(), elapsedMs(started));
             }
         } catch (DuplicateEventException e) {
-            logDuplicate(event); // lost the race: the other consumer applied it
+            logDuplicate(event, started); // lost the race: the other consumer applied it
         } finally {
             MDC.remove(PublishBatchTask.MDC_KEY);
         }
     }
 
-    private static void logDuplicate(EventEnvelope<PolicyStatusChangedPayload> event) {
-        log.info("duplicate event skipped eventId={}", event.eventId());
+    private static void logDuplicate(EventEnvelope<PolicyStatusChangedPayload> event, long started) {
+        log.info("duplicate event skipped eventId={} policyId={} durationMs={}",
+                event.eventId(), event.payload().policyId(), elapsedMs(started));
+    }
+
+    private static long elapsedMs(long started) {
+        return (System.nanoTime() - started) / 1_000_000;
     }
 
     /** Well-formed JSON that is not a usable v1 {@code PolicyStatusChanged} event. Not retryable. */
