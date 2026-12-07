@@ -1,0 +1,40 @@
+meta {
+  name: Window out of range (400)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary?expiringWithinDays=400
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 400
+}
+
+headers {
+  X-Correlation-Id: demo-05-4
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.equal("Request validation failed.");
+    expect(p.errors[0].field).to.equal("expiringWithinDays");
+    expect(p.errors[0].message).to.contain("must be less than or equal to 365");
+  });
+}
+
+docs {
+  A1: 1-365, which also bounds the cache to 365 keys.
+}

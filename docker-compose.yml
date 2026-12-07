@@ -1,0 +1,88 @@
+# One-command stack: `docker compose up --build`. Values come from .env (see .env.example) through
+# variable interpolation, each with a default, so a fresh clone works with no .env and no edits.
+# Kafka UI is opt-in: `docker compose --profile tools up`.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: policydb
+      POSTGRES_USER: ${POSTGRES_USER:-policy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-policy}
+    ports:
+      # Host port is configurable in case 5432 is taken by a local PostgreSQL install.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - policy-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d policydb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Single-node KRaft broker (no ZooKeeper). Topics are created by the app (D21), so broker
+  # auto-create is off. No volume: topics and messages reset with `docker compose down`.
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # PLAINTEXT for containers on the compose network, EXTERNAL for the host (IDE, CLI tools).
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "${KAFKA_PORT:-9094}:9094"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      retries: 10
+
+  app:
+    build: .
+    image: policy-overview-bff:local
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is `db:5432` and the broker `kafka:9092`, whatever
+      # DB_URL / KAFKA_BOOTSTRAP_SERVERS in .env say (those are for running the app on the host).
+      DB_URL: jdbc:postgresql://db:5432/policydb
+      DB_USERNAME: ${POSTGRES_USER:-policy}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-policy}
+      LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-seed}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      SUMMARY_CACHE_TTL: ${SUMMARY_CACHE_TTL:-60s}
+      SUMMARY_CACHE_MAX_SIZE: ${SUMMARY_CACHE_MAX_SIZE:-365}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-policy-overview-bff}
+      MESSAGING_ENABLED: ${MESSAGING_ENABLED:-true}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+
+  # Demo only: browse topics, messages and DLT headers at http://localhost:8081
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.3.0
+    profiles: [tools]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "${KAFKA_UI_PORT:-8081}:8080"
+
+volumes:
+  policy-db-data:

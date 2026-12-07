@@ -1,0 +1,33 @@
+meta {
+  name: 6 Flag it (evicts the cache after commit)
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/policies/flag
+  body: json
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: demo-cache-flag
+}
+
+body:json {
+  {
+    "policyIds": ["{{cacheDemoPolicyId}}"],
+    "reason": "Cache eviction demo"
+  }
+}
+
+tests {
+  test("newly flagged", function() {
+    expect(res.getBody().flaggedIds).to.deep.equal([bru.getVar("cacheDemoPolicyId")]);
+  });
+}
+
+docs {
+  Log: `summary cache evicted`, then `published PolicyFlaggedForReview …`. A second event appears in
+  Kafka UI with `correlationId: demo-cache-flag`.
+}

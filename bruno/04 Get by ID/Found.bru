@@ -1,0 +1,31 @@
+meta {
+  name: Found
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/{{activePolicyId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("200 with the 14 business fields", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(p.id).to.equal(bru.getEnvVar("activePolicyId"));
+    expect(p.policyNumber).to.equal("POL-057945");
+    expect(p.policyholderName).to.equal("PT Surabaya Steel Fabrication");
+    expect(p.currency).to.equal("USD");
+    expect(Object.keys(p)).to.have.lengthOf(14);
+  });
+  test("the technical version column is never exposed (D16)", function() {
+    expect(res.getBody()).to.not.have.property("version");
+  });
+}
+
+docs {
+  `POL-057945`, Indonesia, so the premium is in USD (A6). It is ACTIVE in a fresh seed; the Kafka demo
+  (DEMO.md section 4) moves it to CANCELLED.
+}

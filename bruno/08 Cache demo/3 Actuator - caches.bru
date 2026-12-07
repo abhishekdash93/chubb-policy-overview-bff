@@ -1,0 +1,19 @@
+meta {
+  name: 3 Actuator - cache contents
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/actuator/caches
+  body: none
+  auth: none
+}
+
+tests {
+  test("the policySummary Caffeine cache is registered", function() {
+    const caches = res.getBody().cacheManagers.cacheManager.caches;
+    expect(caches).to.have.property("policySummary");
+    expect(caches.policySummary.target).to.contain("caffeine");
+  });
+}

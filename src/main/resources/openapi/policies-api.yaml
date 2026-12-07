@@ -1,0 +1,594 @@
+openapi: 3.0.3
+info:
+  title: Policy Overview BFF API
+  version: 1.0.0
+  description: |
+    Backend-for-Frontend for the APAC **Policy Overview Dashboard**.
+
+    This file is the single source of truth for the HTTP contract: server
+    interfaces and DTOs are generated from it.
+
+    Conventions:
+    - Every error is an RFC 7807 problem (`application/problem+json`) that
+      carries the request's `correlationId` (echoed in `X-Correlation-Id`).
+    - Pages are zero-based. `size` defaults to 20 and is capped at 100.
+    - Kafka events are documented separately in `docs/EVENTS.md`.
+servers:
+  - url: /
+tags:
+  - name: Policies
+    description: List, inspect, flag and summarise insurance policies.
+
+paths:
+  /api/v1/policies:
+    get:
+      tags: [Policies]
+      operationId: listPolicies
+      summary: List policies with filtering, free-text search, sorting and pagination
+      description: |
+        Returns one page of policies. All filters are optional and combined with AND;
+        repeated values of the same filter are combined with OR
+        (e.g. `?status=ACTIVE&status=PENDING`).
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Page size.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: |
+            Sort as `field,direction`: exactly one key, direction required.
+            Allowed fields: `policyNumber`, `policyholderName`, `premiumAmount`,
+            `effectiveDate`, `expiryDate`, `status`. Any other field is a 400.
+            `id` is always appended as a tie-breaker so pages are stable.
+          required: false
+          schema:
+            type: string
+            pattern: '^[a-zA-Z]+,(asc|desc)$'
+            default: effectiveDate,desc
+          example: premiumAmount,desc
+        - name: status
+          in: query
+          description: Filter by status (repeat for several).
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/PolicyStatus'
+        - name: lineOfBusiness
+          in: query
+          description: Filter by line of business (repeat for several).
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/LineOfBusiness'
+        - name: region
+          in: query
+          description: Filter by APAC region (repeat for several).
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Region'
+        - name: effectiveDateFrom
+          in: query
+          description: Earliest effective date, inclusive. Must not be after `effectiveDateTo`.
+          required: false
+          schema:
+            type: string
+            format: date
+          example: '2025-01-01'
+        - name: effectiveDateTo
+          in: query
+          description: Latest effective date, inclusive.
+          required: false
+          schema:
+            type: string
+            format: date
+          example: '2025-12-31'
+        - name: q
+          in: query
+          description: |
+            Case-insensitive "contains" search across `policyNumber`,
+            `policyholderName` and `underwriter`.
+          required: false
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          example: tan
+        - name: flagged
+          in: query
+          description: Only policies with this `flaggedForReview` value.
+          required: false
+          schema:
+            type: boolean
+        - name: expiringWithinDays
+          in: query
+          description: |
+            Only ACTIVE policies whose expiry date is between today and today + N days
+            (same meaning as the summary's "expiring soon").
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 365
+      responses:
+        '200':
+          description: One page of policies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/policies/{id}:
+    get:
+      tags: [Policies]
+      operationId: getPolicyById
+      summary: Get a single policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Policy ID.
+          schema:
+            type: string
+            format: uuid
+          example: 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a01
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/policies/flag:
+    patch:
+      tags: [Policies]
+      operationId: flagPolicies
+      summary: Flag policies for review (bulk, idempotent)
+      description: |
+        Sets `flaggedForReview = true` on each given policy. Partial success:
+        the response says which IDs were newly flagged, which were already
+        flagged (no change) and which don't exist. Unknown IDs are not an error.
+        An event is published only for newly flagged policies.
+        Duplicate IDs inside one request are rejected with a 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagPoliciesRequest'
+      responses:
+        '200':
+          description: Outcome per policy ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlagPoliciesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/policies/summary:
+    get:
+      tags: [Policies]
+      operationId: getPolicySummary
+      summary: Headline statistics for the dashboard
+      description: |
+        Global aggregates across all policies: counts by status (every status
+        present, even with 0), premium totals by line of business and currency
+        (no FX conversion), policies expiring soon, and the flagged count.
+        May be served from a short-lived cache; `generatedAt` says when it was computed.
+      parameters:
+        - name: expiringWithinDays
+          in: query
+          description: Window for "expiring soon" (ACTIVE policies expiring between today and today + N days).
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicySummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  responses:
+    BadRequest:
+      description: The request is invalid (parameter, body or business validation).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalidParameter:
+              summary: Parameter out of range
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request validation failed.
+                instance: /api/v1/policies
+                correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f11
+                errors:
+                  - field: size
+                    message: must be less than or equal to 100
+            unknownSortField:
+              summary: Sort field not allowed
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: "Unknown sort field 'underwriter'. Allowed: policyNumber, policyholderName, premiumAmount, effectiveDate, expiryDate, status."
+                instance: /api/v1/policies
+                correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f12
+            dateRange:
+              summary: effectiveDateFrom after effectiveDateTo
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: effectiveDateFrom (2025-06-01) must not be after effectiveDateTo (2025-01-01).
+                instance: /api/v1/policies
+                correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f13
+            duplicateIds:
+              summary: Duplicate IDs in a flag request
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: "policyIds contains duplicates: 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a01"
+                instance: /api/v1/policies/flag
+                correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f14
+            invalidId:
+              summary: Path ID is not a UUID
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: "Parameter 'id' must be a UUID."
+                instance: /api/v1/policies/not-a-uuid
+                correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f15
+    NotFound:
+      description: No policy exists with this ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Policy 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a99 was not found.
+            instance: /api/v1/policies/3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a99
+            correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f16
+    InternalError:
+      description: Unexpected server error. No internal details are exposed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: An unexpected error occurred. Quote the correlationId when reporting it.
+            instance: /api/v1/policies/summary
+            correlationId: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f17
+
+  schemas:
+    PolicyStatus:
+      type: string
+      enum: [ACTIVE, EXPIRED, PENDING, CANCELLED]
+      example: ACTIVE
+
+    LineOfBusiness:
+      type: string
+      description: "`A_AND_H` = Accident & Health."
+      enum: [PROPERTY, CASUALTY, A_AND_H, MARINE]
+      example: PROPERTY
+
+    Region:
+      type: string
+      enum: [SINGAPORE, HONG_KONG, AUSTRALIA, JAPAN, THAILAND, MALAYSIA, INDONESIA, PHILIPPINES]
+      example: SINGAPORE
+
+    Currency:
+      type: string
+      description: ISO 4217 code.
+      enum: [USD, SGD, HKD, AUD, JPY, THB]
+      example: SGD
+
+    Policy:
+      type: object
+      required:
+        - id
+        - policyNumber
+        - policyholderName
+        - lineOfBusiness
+        - status
+        - premiumAmount
+        - currency
+        - effectiveDate
+        - expiryDate
+        - region
+        - underwriter
+        - flaggedForReview
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a01
+        policyNumber:
+          type: string
+          pattern: '^POL-\d{6}$'
+          example: POL-004217
+        policyholderName:
+          type: string
+          example: Tan Wei Ming
+        lineOfBusiness:
+          $ref: '#/components/schemas/LineOfBusiness'
+        status:
+          $ref: '#/components/schemas/PolicyStatus'
+        premiumAmount:
+          type: number
+          description: Annual premium in `currency`.
+          minimum: 1000
+          maximum: 5000000
+          example: 125000.50
+        currency:
+          $ref: '#/components/schemas/Currency'
+        effectiveDate:
+          type: string
+          format: date
+          example: '2025-03-01'
+        expiryDate:
+          type: string
+          format: date
+          example: '2026-03-01'
+        region:
+          $ref: '#/components/schemas/Region'
+        underwriter:
+          type: string
+          example: Priya Nair
+        flaggedForReview:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          example: '2025-02-14T03:21:07Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2025-02-14T03:21:07Z'
+
+    PolicyPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Policy'
+        page:
+          type: integer
+          format: int32
+          description: Zero-based index of this page.
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Requested page size.
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          example: 240
+        totalPages:
+          type: integer
+          format: int32
+          example: 12
+
+    FlagPoliciesRequest:
+      type: object
+      required: [policyIds]
+      properties:
+        policyIds:
+          type: array
+          description: 1–100 policy IDs. Duplicates are rejected with a 400.
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+          example:
+            - 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a01
+            - 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a02
+            - 3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a99
+        reason:
+          type: string
+          description: Optional context, carried into the flagged event.
+          maxLength: 500
+          example: Premium unusually high for line of business
+
+    FlagPoliciesResponse:
+      type: object
+      required: [flaggedIds, alreadyFlaggedIds, notFoundIds]
+      properties:
+        flaggedIds:
+          type: array
+          description: Newly flagged by this request (one event each).
+          items:
+            type: string
+            format: uuid
+          example: [3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a01]
+        alreadyFlaggedIds:
+          type: array
+          description: Already flagged before this request; unchanged.
+          items:
+            type: string
+            format: uuid
+          example: [3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a02]
+        notFoundIds:
+          type: array
+          description: No policy exists with these IDs.
+          items:
+            type: string
+            format: uuid
+          example: [3f1c2a9e-7b4d-4c1e-9a2f-5d8e6b7c1a99]
+
+    PolicySummary:
+      type: object
+      required: [countsByStatus, premiumByLineOfBusiness, expiringSoon, flaggedCount, generatedAt]
+      properties:
+        countsByStatus:
+          type: array
+          description: One entry per status, including those with count 0.
+          items:
+            $ref: '#/components/schemas/StatusCount'
+        premiumByLineOfBusiness:
+          type: array
+          description: Total premium per line of business and currency (no FX conversion).
+          items:
+            $ref: '#/components/schemas/PremiumTotal'
+        expiringSoon:
+          $ref: '#/components/schemas/ExpiringSoon'
+        flaggedCount:
+          type: integer
+          format: int64
+          description: Policies with `flaggedForReview = true`.
+          example: 12
+        generatedAt:
+          type: string
+          format: date-time
+          description: When this summary was computed (it may be cached briefly).
+          example: '2026-12-05T08:30:00Z'
+
+    StatusCount:
+      type: object
+      required: [status, count]
+      properties:
+        status:
+          $ref: '#/components/schemas/PolicyStatus'
+        count:
+          type: integer
+          format: int64
+          example: 132
+
+    PremiumTotal:
+      type: object
+      required: [lineOfBusiness, currency, total]
+      properties:
+        lineOfBusiness:
+          $ref: '#/components/schemas/LineOfBusiness'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        total:
+          type: number
+          example: 18450230.75
+
+    ExpiringSoon:
+      type: object
+      required: [withinDays, count]
+      properties:
+        withinDays:
+          type: integer
+          format: int32
+          example: 30
+        count:
+          type: integer
+          format: int64
+          example: 9
+
+    Problem:
+      type: object
+      description: RFC 7807 problem details, extended with `correlationId` and optional field `errors`.
+      required: [type, title, status, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: about:blank
+        title:
+          type: string
+          example: Bad Request
+        status:
+          type: integer
+          format: int32
+          example: 400
+        detail:
+          type: string
+          example: Request validation failed.
+        instance:
+          type: string
+          format: uri
+          example: /api/v1/policies
+        correlationId:
+          type: string
+          description: Same value as the `X-Correlation-Id` response header.
+          example: 6c1f0d3e-2b8a-4f57-9d1e-0a4b7c9e2f11
+        errors:
+          type: array
+          description: Field-level validation errors (validation 400s only).
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          example: size
+        message:
+          type: string
+          example: must be less than or equal to 100

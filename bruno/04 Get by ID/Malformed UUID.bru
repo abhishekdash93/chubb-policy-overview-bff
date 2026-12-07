@@ -1,0 +1,30 @@
+meta {
+  name: Malformed UUID (400)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/not-a-uuid
+  body: none
+  auth: none
+}
+
+headers {
+  X-Correlation-Id: demo-04-3
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.contain("Parameter 'id' must be a UUID.");
+  });
+}

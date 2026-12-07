@@ -1,0 +1,22 @@
+meta {
+  name: OpenAPI contract (static spec)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/openapi/policies-api.yaml
+  body: none
+  auth: none
+}
+
+tests {
+  test("serves the static contract the code is generated from", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(String(res.getBody())).to.contain("openapi: 3.0.3");
+  });
+}
+
+docs {
+  The single source of truth (contract-first, D3). Swagger UI at `/swagger-ui.html` renders this file.
+}

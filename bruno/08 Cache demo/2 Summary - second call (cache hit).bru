@@ -1,0 +1,25 @@
+meta {
+  name: 2 Summary - second call (cache hit)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies/summary?expiringWithinDays=90
+  body: none
+  auth: none
+}
+
+params:query {
+  expiringWithinDays: 90
+}
+
+tests {
+  test("same generatedAt: served from the cache", function() {
+    expect(res.getBody().generatedAt).to.equal(bru.getVar("summaryGeneratedAt"));
+  });
+}
+
+docs {
+  No MISS line in the log; the response time drops (compare with call 1).
+}

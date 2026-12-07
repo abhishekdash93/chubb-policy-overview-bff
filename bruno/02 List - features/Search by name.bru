@@ -1,0 +1,30 @@
+meta {
+  name: Free-text search - policyholder (q=marine)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?q=marine&size=5
+  body: none
+  auth: none
+}
+
+params:query {
+  q: marine
+  size: 5
+}
+
+tests {
+  test("8 matches, all on the policyholder name (not the MARINE line of business)", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.totalElements).to.equal(8);
+    b.content.forEach(p => expect(p.policyholderName.toLowerCase()).to.contain("marine"));
+  });
+}
+
+docs {
+  `q` is a case-insensitive "contains" over policy number, policyholder name and underwriter
+  (2–100 chars, A5). `%` and `_` are escaped.
+}

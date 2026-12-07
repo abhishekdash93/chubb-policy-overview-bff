@@ -1,0 +1,39 @@
+meta {
+  name: date range reversed (from after to)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?effectiveDateFrom=2026-12-31&effectiveDateTo=2026-01-01
+  body: none
+  auth: none
+}
+
+params:query {
+  effectiveDateFrom: 2026-12-31
+  effectiveDateTo: 2026-01-01
+}
+
+headers {
+  X-Correlation-Id: demo-03-10
+}
+
+tests {
+  test("400 ProblemDetail (RFC 7807) with the correlation ID", function() {
+    const p = res.getBody();
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getHeader("content-type")).to.contain("application/problem+json");
+    expect(p.status).to.equal(400);
+    expect(p).to.include.keys("type", "title", "detail", "instance", "correlationId");
+    expect(p.correlationId).to.equal(res.getHeader("x-correlation-id"));
+  });
+  test("explains what is wrong", function() {
+    const p = res.getBody();
+    expect(p.detail).to.contain("effectiveDateFrom (2026-12-31) must not be after effectiveDateTo (2026-01-01).");
+  });
+}
+
+docs {
+  A8: the range is inclusive and from > to is rejected.
+}

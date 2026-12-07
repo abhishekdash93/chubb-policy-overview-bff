@@ -1,0 +1,27 @@
+meta {
+  name: Readiness (db only, not Kafka)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/actuator/health/readiness
+  body: none
+  auth: none
+}
+
+tests {
+  test("readiness is UP and checks the db", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("UP");
+    expect(res.getBody().components).to.have.property("db");
+  });
+  test("Kafka is not part of readiness (D20)", function() {
+    expect(res.getBody().components).to.not.have.property("kafka");
+  });
+}
+
+docs {
+  The load balancer's probe. A Kafka outage must not take the API out of rotation, so only the
+  database is included.
+}

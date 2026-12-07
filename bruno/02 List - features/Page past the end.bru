@@ -1,0 +1,26 @@
+meta {
+  name: Page past the end (empty, not an error)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?size=100&page=99
+  body: none
+  auth: none
+}
+
+params:query {
+  size: 100
+  page: 99
+}
+
+tests {
+  test("200, empty content, totals still reported", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.content).to.have.lengthOf(0);
+    expect(b.totalElements).to.equal(240);
+    expect(b.totalPages).to.equal(3);
+  });
+}

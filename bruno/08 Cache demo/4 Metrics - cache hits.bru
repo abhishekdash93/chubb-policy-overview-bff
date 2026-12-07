@@ -1,0 +1,30 @@
+meta {
+  name: 4 Metrics - cache hits
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/actuator/metrics/cache.gets?tag=cache:policySummary&tag=result:hit
+  body: none
+  auth: none
+}
+
+params:query {
+  tag: cache:policySummary
+  tag: result:hit
+}
+
+script:post-response {
+  bru.setVar("cacheHits", res.getBody().measurements[0].value);
+}
+
+tests {
+  test("at least one hit recorded", function() {
+    expect(res.getBody().measurements[0].value).to.be.at.least(1);
+  });
+}
+
+docs {
+  Caffeine statistics through Micrometer. Change `result:hit` to `result:miss` for misses.
+}

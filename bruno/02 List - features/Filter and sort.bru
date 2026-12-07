@@ -1,0 +1,47 @@
+meta {
+  name: Filter + sort (ACTIVE in Singapore by premium)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/policies?status=ACTIVE&region=SINGAPORE&sort=premiumAmount,desc&size=5
+  body: none
+  auth: none
+}
+
+params:query {
+  status: ACTIVE
+  region: SINGAPORE
+  sort: premiumAmount,desc
+  size: 5
+}
+
+headers {
+  X-Correlation-Id: demo-list-1
+}
+
+tests {
+  test("16 ACTIVE Singapore policies, 5 per page", function() {
+    const b = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.totalElements).to.equal(16);
+    expect(b.totalPages).to.equal(4);
+    expect(b.content).to.have.lengthOf(5);
+  });
+  test("every row matches the filters", function() {
+    res.getBody().content.forEach(p => {
+      expect(p.status).to.equal("ACTIVE");
+      expect(p.region).to.equal("SINGAPORE");
+    });
+  });
+  test("sorted by premium, highest first: POL-046314 on top", function() {
+    const c = res.getBody().content;
+    expect(c[0].policyNumber).to.equal("POL-046314");
+    const a = c.map(p => p.premiumAmount);
+    expect(a).to.deep.equal([...a].sort((x, y) => y - x));
+  });
+  test("the correlation ID sent is echoed back", function() {
+    expect(res.getHeader("x-correlation-id")).to.equal("demo-list-1");
+  });
+}
