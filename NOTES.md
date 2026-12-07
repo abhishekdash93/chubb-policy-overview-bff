@@ -64,7 +64,7 @@
 - Authentication / authorisation: a gateway concern; out of scope for a BFF take-home.
 - Transactional outbox: after-commit publish is acceptable for this scope. The loss window is documented in D11 and `docs/EVENTS.md`.
 - Distributed cache: single instance in scope; Redis is the path for multiple instances.
-- Caching list pages (D10): the key would be every combination of filters, page, size and sort, so the hit rate is low and memory grows with the variety of queries. Every flag or status change would also have to evict all of them (a flag changes which policies match `flagged=true`). Lists are already fast without a cache (p95 92 ms on 100k rows, `docs/PERFORMANCE.md`), so caching them would add staleness for little gain.
+- Caching list pages (D10): the key would be every combination of filters, page, size and sort, so the hit rate is low and memory grows with the variety of queries. Every flag or status change would also have to evict all of them (a flag changes which policies match `flagged=true`). Lists are already fast without a cache (p95 106 ms on 100k rows, `docs/PERFORMANCE.md`), so caching them would add staleness for little gain.
 - Keyset pagination: not needed at this data size; documented as a scale path.
 - Unflagging: not in the brief. It would be `PATCH /policies/unflag` with the same three-list response and a `PolicyUnflagged` event.
 - `processed_event` cleanup: rows would be kept 30 days (longer than any Kafka retention/replay window) and removed by a scheduled job. Not built; the table is tiny at this scale.
